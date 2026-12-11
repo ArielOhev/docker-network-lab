@@ -334,35 +334,33 @@
     </div>
 
     <footer>
-      <p>Status from Uptime Kuma (status page <code>lab</code>), refreshed every 30 s.</p>
+      <p>Status from Uptime Kuma (status page <code>lab</code>) through the portal API <code>/api/status</code>, refreshed every 30 s.</p>
       <p>Served by nginx from a custom image built with a <code>Dockerfile</code>.</p>
     </footer>
   </main>
 
 <script>
-  // Every service in the lab. `monitor` is the monitor name in Uptime Kuma.
-  const SERVICES = [
-    { name: "Pi-hole",     desc: "DNS + ad blocking",           url: "http://192.168.1.53/admin", monitor: "Pi-hole DNS" },
-    { name: "NetBox",      desc: "IPAM / DCIM source of truth", url: "http://192.168.1.20:8000",  monitor: "NetBox" },
-    { name: "Grafana",     desc: "Dashboards",                  url: "http://192.168.1.20:3000",  monitor: "Grafana" },
-    { name: "Prometheus",  desc: "Metrics database",            url: "http://192.168.1.20:9090",  monitor: "Prometheus" },
-    { name: "Uptime Kuma", desc: "Availability checks",         url: "http://192.168.1.20:3001",  monitor: null, self: true },
-    { name: "NetAlertX",   desc: "ARP device discovery",        url: "http://192.168.1.20:20211", monitor: "NetAlertX" },
-    { name: "WG-Easy",     desc: "WireGuard VPN",               url: "http://192.168.1.20:51821", monitor: "WG-Easy" },
-    { name: "Heimdall",    desc: "Start page",                  url: "http://192.168.1.20:8081",  monitor: "Heimdall" },
-  ];
-  const SLUG = "lab";
-  const LABEL = { 1: ["up", "UP"], 0: ["down", "DOWN"], 2: ["pending", "PENDING"], 3: ["pending", "MAINTENANCE"] };
-  const BEATS = 50;                 // how many checks the heartbeat bar shows
+  // The page draws what GET /api/status returns. The service list, Kuma's
+  // formats and the timeouts all live in the backend (app/main.py).
+  const API = "/api/status";
+  const BEATS = 50;                 // the backend sends at most this many checks
+
+  // Backend state -> [CSS class, label]. A word always goes with the colour.
+  const LABEL = {
+    up: ["up", "UP"], down: ["down", "DOWN"], pending: ["pending", "PENDING"],
+    maintenance: ["pending", "MAINTENANCE"], no_data: ["none", "NO DATA"],
+    unknown: ["none", "UNKNOWN"], not_checked: ["blind", "NOT CHECKED"],
+  };
+  const RANK = { down: 0, pending: 1, none: 2, blind: 2, up: 4 };        // card order
 
   // ---- small helpers ----
   const $ = id => document.getElementById(id);
   const hhmmss = d => d.toLocaleTimeString([], { hour12: false });       // always 24 h
-  const idx = i => "S" + String(i + 1).padStart(2, "0");                  // fixed number per service
-  // Kuma's error text comes from outside, so escape it before putting it in HTML.
+  // Text from Kuma or the backend comes from outside: escape it before using it in HTML.
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const EXT = `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9.5V13H3V5h3.5"/></svg>`;
-  let lastGood = null;              // time of the last successful read of Kuma
+  let lastGood = null;              // time of the last answer with kuma === "ok"
+  let lastServices = [];            // last known service list, kept if the API itself fails
   let lastHeadline = "";            // so the screen reader only hears changes
 
   // ---- live clock, every second ----
@@ -409,32 +407,20 @@
     return `<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
   }
 
-  // ---- state of one service ----
-  // Same rules as before, plus "blind" (Kuma not reachable) and "checking" (first load).
-  function stateOf(s, statusByName, kumaOk) {
-    if (kumaOk === null) return { cls: "checking", text: "CHECKING" };
-    if (!kumaOk) return s.self ? { cls: "down", text: "NO RESPONSE" } : { cls: "blind", text: "NOT CHECKED" };
-    if (s.self) return { cls: "up", text: "UP" };
-    const st = statusByName[s.monitor];
-    if (!st) return { cls: "none", text: "NO DATA" };
-    const [cls, text] = LABEL[st.status] || ["none", "UNKNOWN"];
-    return { cls, text };
-  }
-  const RANK = { down: 0, pending: 1, none: 2, blind: 2, checking: 3, up: 4 };   // card order
-
-  function cardHtml(r) {
-    const st = r.st || {};
-    const beats = st.beats || [];
+  // ---- one service card ----
+  function cardHtml(r, mode, slug) {
+    const beats = r.beats || [];
+    const self = r.monitor === null;  // the Uptime Kuma card: its state is "did it answer"
     let body;
-    if (r.cls === "checking")   body = `<p class="c-note">Checking…</p>`;
-    else if (r.cls === "blind") body = `<p class="c-note">Not checked: Uptime Kuma is not reachable.</p>`;
-    else if (r.self)            body = `<p class="c-note">${r.cls === "up" ? "Answering: this page's data comes from here." : "No answer through the /kuma/ proxy."}</p>`;
-    else if (!beats.length)     body = `<p class="c-note">No checks yet. Is “${esc(r.monitor)}” on status page <code>${SLUG}</code>?</p>`;
+    if (self && r.cls === "up")  body = `<p class="c-note">${mode === "ok" ? "Answering: this page's data comes from here." : `Answering, but status page <code>${esc(slug)}</code> is missing.`}</p>`;
+    else if (self)               body = `<p class="c-note">No answer from Uptime Kuma.</p>`;
+    else if (r.cls === "blind")  body = `<p class="c-note">Not checked: ${mode === "not_found" ? `status page <code>${esc(slug)}</code> is missing in Uptime Kuma.` : mode === "portal_down" ? "the portal API did not answer." : "Uptime Kuma did not answer."}</p>`;
+    else if (!beats.length)      body = `<p class="c-note">No checks yet. Is “${esc(r.monitor)}” on status page <code>${esc(slug)}</code>?</p>`;
     else {
       const pings = beats.map(b => b.ping).filter(p => typeof p === "number");
       const last = beats[beats.length - 1];
       const ms = typeof last.ping === "number" ? `<b>${Math.round(last.ping)}</b> ms` : "<b>—</b>";
-      const up = st.uptime != null ? `<b>${(st.uptime * 100).toFixed(1)}</b> %` : "<b>—</b>";
+      const up = r.uptime_24h != null ? `<b>${(r.uptime_24h * 100).toFixed(1)}</b> %` : "<b>—</b>";
       body = heartbeatSvg(beats) +
         `<dl class="metrics"><div><dt>RESPONSE</dt><dd>${ms}${sparkSvg(pings)}</dd></div>
                              <div><dt>24 H UPTIME</dt><dd>${up}</dd></div></dl>`;
@@ -448,27 +434,32 @@
     const kind = r.cls === "down" ? " is-down" : r.cls === "pending" ? " is-caution" : "";
     return `<article class="card${kind}">
         <div class="c-head"><span class="dot ${r.cls}" aria-hidden="true"></span>
-          <h3 class="c-name"><a href="${r.url}" target="_blank" rel="noopener">${r.name}${EXT}<span class="sr-only"> (opens in a new tab)</span></a></h3>
+          <h3 class="c-name"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}${EXT}<span class="sr-only"> (opens in a new tab)</span></a></h3>
           <span class="pill ${r.cls}">${r.text}</span></div>
-        <p class="c-desc">${r.desc}</p>
+        <p class="c-desc">${esc(r.desc)}</p>
         ${body}
-        <div class="c-foot"><span class="mono">${r.addr}</span><span class="c-idx">${r.id}</span></div>
+        <div class="c-foot"><span class="mono">${esc(r.address)}</span><span class="c-idx">${r.id}</span></div>
       </article>`;
   }
 
-  function render(statusByName, kumaOk) {
+  // ---- draw everything from one /api/status answer (null = first load) ----
+  // mode: "ok" | "not_found" (Kuma answers, no status page) | "unreachable" /
+  // "bad_response" (Kuma) | "portal_down" (our own API did not answer).
+  function render(data) {
     const now = hhmmss(new Date());
-    if (kumaOk) lastGood = now;
-    const blind = kumaOk === false, loading = kumaOk === null;
+    const loading = data === null;
+    const mode = loading ? "loading" : data.kuma;
+    const slug = loading ? "lab" : data.slug;
+    if (mode === "ok") lastGood = now;
 
-    // 1. Each service's state, then the cards: DOWN first, UP last, S-number inside a group.
-    const rows = SERVICES.map((s, i) => ({
-      ...s, ...stateOf(s, statusByName, kumaOk), id: idx(i), i,
-      st: s.monitor ? statusByName[s.monitor] : null,
-      addr: s.url.replace(/^https?:\/\//, ""),
-    }));
+    // 1. Services: from the API, or the last known list if the API is down.
+    if (!loading && data.services.length) lastServices = data.services;
+    const list = loading ? [] : (data.services.length ? data.services : lastServices.map(s => ({ ...s, state: "not_checked", beats: [] })));
+    const rows = list.map((s, i) => { const [cls, text] = LABEL[s.state] || LABEL.unknown; return { ...s, cls, text, i }; });
     const ordered = [...rows].sort((a, b) => RANK[a.cls] - RANK[b.cls] || a.i - b.i);
-    $("services").innerHTML = ordered.map(cardHtml).join("");
+    $("services").innerHTML = loading
+      ? `<p class="c-note">Loading services…</p>`
+      : ordered.map(r => cardHtml(r, mode, slug)).join("");
 
     // 2. Counts, kept separate per state.
     const count = text => rows.filter(r => r.text === text).length;
@@ -476,77 +467,78 @@
     const other = rows.length - up - down;
     const otherDetail = ["PENDING", "MAINTENANCE", "NO DATA", "UNKNOWN"]
       .map(t => count(t) && `${count(t)} ${t.toLowerCase()}`).filter(Boolean).join(" · ");
+    const known = mode === "ok";
     const sum = (cls, num, label) =>
-      `<span class="sum${num === 0 ? " zero" : ""}"><i class="dot ${cls}"></i><b>${blind || loading ? "—" : num}</b>${label}</span>`;
+      `<span class="sum${num === 0 ? " zero" : ""}"><i class="dot ${cls}"></i><b>${known ? num : "—"}</b>${label}</span>`;
     $("board").innerHTML = sum("up", up, "up") + sum("down", down, "down") +
-      sum("pending", other, blind ? `${rows.length} not checked` : `other${otherDetail ? ` (${otherDetail})` : ""}`);
+      sum("pending", other, known ? `other${otherDetail ? ` (${otherDetail})` : ""}` : `${rows.length} not checked`);
 
-    // 3. LIVE pill and sync time: when we last read Kuma, and when it failed.
-    $("live").className = `live${loading ? "" : blind ? " stale" : " on"}`;
-    $("live").textContent = loading ? "CONNECTING" : blind ? "STALE" : "LIVE";
-    $("fresh").innerHTML = lastGood
-      ? `Last sync <span class="mono">${lastGood}</span>${blind ? ` · <span class="failed">failed <span class="mono">${now}</span></span>` : ""}`
-      : (blind ? `<span class="failed">Sync failed <span class="mono">${now}</span>, never read Kuma</span>` : "Not synced yet");
+    // 3. LIVE pill and sync time.
+    const pill = { loading: ["", "CONNECTING"], ok: [" on", "LIVE"], not_found: [" stale", "NO DATA"], portal_down: [" stale", "OFFLINE"] }[mode] || [" stale", "STALE"];
+    $("live").className = `live${pill[0]}`;
+    $("live").textContent = pill[1];
+    $("fresh").innerHTML = loading ? "Not synced yet"
+      : lastGood
+        ? `Last sync <span class="mono">${lastGood}</span>${known ? "" : ` · <span class="failed">failed <span class="mono">${now}</span></span>`}`
+        : `<span class="failed">Sync failed <span class="mono">${now}</span>, no good read yet</span>`;
 
-    // 4. Verdict and notices (one per service that is not UP).
-    const notice = r => `<li><span class="up-case">${r.id}</span><span class="up-case n-name">${r.name}</span>
-        <span><span class="pill ${r.cls}">${r.text}</span></span><span class="n-addr">${r.addr}</span></li>`;
+    // 4. Errors from the backend, shown under the verdict.
+    const errors = loading ? [] : data.errors;
+    $("error").textContent = errors.map(e => `${e.source}: ${e.message}`).join(" · ");
+    $("error").style.display = errors.length ? "block" : "none";
+
+    // 5. Verdict and notices (one per service that is not UP).
+    const notice = (r, addr = r.address) => `<li><span class="up-case">${r.id}</span><span class="up-case n-name">${esc(r.name)}</span>
+        <span><span class="pill ${r.cls}">${r.text}</span></span><span class="n-addr">${esc(addr)}</span></li>`;
+    const hint = text => `<li class="hint"><span>${text}</span></li>`;
     const notUp = rows.filter(r => r.cls !== "up").sort((a, b) => RANK[a.cls] - RANK[b.cls] || a.i - b.i);
     const counts = [up && `${up} up`, down && `${down} down`, otherDetail].filter(Boolean).join(" · ");
-    let mood, headline, extra = "";
+    const kumaRow = rows.find(r => r.monitor === null);
+    let mood = "blind", headline, extra = "";
     if (loading) {
       mood = "loading"; headline = "Checking services…";
-    } else if (blind) {
-      mood = "blind"; headline = "Status unknown — Uptime Kuma not reachable";
-      const kuma = rows.find(r => r.self);
-      extra = `<ol class="notams" aria-label="Notices">${notice(kuma).replace(kuma.addr + "<", `${kuma.addr} via /kuma/ proxy<`)}
-        <li class="hint"><span>No service was checked. Check the monitoring stack: <code>docker compose ps</code> in <code>stacks/monitoring</code>. Retrying every 30 s.</span></li></ol>`;
+    } else if (mode === "portal_down") {
+      headline = "Status unknown — portal API not reachable";
+      extra = `<ol class="notams" aria-label="Notices">${hint("The page could not reach <code>/api/status</code>. Check the portal: <code>docker compose ps</code> in <code>stacks/portal</code>. Retrying every 30 s.")}</ol>`;
+    } else if (mode === "not_found") {
+      headline = `Status page “${esc(slug)}” not found in Uptime Kuma`;
+      extra = `<ol class="notams" aria-label="Notices">${hint(`Uptime Kuma answers, but has no published status page with slug <code>${esc(slug)}</code>. In Kuma (<span class="mono">192.168.1.20:3001</span>) → Status Pages: create <code>${esc(slug)}</code>, add the monitors, publish.`)}</ol>`;
+    } else if (mode !== "ok") {
+      headline = mode === "unreachable" ? "Status unknown — Uptime Kuma not reachable" : "Status unknown — Uptime Kuma gave an unexpected answer";
+      extra = `<ol class="notams" aria-label="Notices">${kumaRow ? notice(kumaRow, `${kumaRow.address} via portal API`) : ""}
+        ${hint("No service was checked. Check the monitoring stack: <code>docker compose ps</code> in <code>stacks/monitoring</code>. Retrying every 30 s.")}</ol>`;
     } else if (down) {
       mood = "down"; headline = `${down} ${down === 1 ? "service" : "services"} down`;
-      extra = `<ol class="notams" aria-label="Notices">${notUp.map(notice).join("")}</ol>`;
+      extra = `<ol class="notams" aria-label="Notices">${notUp.map(r => notice(r)).join("")}</ol>`;
     } else if (notUp.length) {
       mood = "check"; headline = `${up} of ${rows.length} services up`;
-      extra = `<ol class="notams" aria-label="Notices">${notUp.map(notice).join("")}</ol>`;
+      extra = `<ol class="notams" aria-label="Notices">${notUp.map(r => notice(r)).join("")}</ol>`;
     } else {
       mood = "ok"; headline = `All ${rows.length} services operational`;
       extra = `<ol class="notams" aria-label="Notices"><li>NIL NOTAMS · ${up} OF ${rows.length} OPERATIONAL</li></ol>`;
     }
     const v = $("verdict");
     v.className = `verdict ${mood}`;
-    v.innerHTML = `<div class="verdict-head"><h2>${headline}</h2>${loading || blind ? "" : `<span class="counts">${counts}</span>`}</div>${extra}`;
+    v.innerHTML = `<div class="verdict-head"><h2>${headline}</h2>${known ? `<span class="counts">${counts}</span>` : ""}</div>${extra}`;
 
-    // 5. Screen readers hear the verdict only when it changes.
+    // 6. Screen readers hear the verdict only when it changes.
     if (headline !== lastHeadline && !loading) { $("announce").textContent = headline; lastHeadline = headline; }
   }
 
+  // ---- one call to our own backend; it talks to Kuma ----
   async function refresh() {
-    const err = document.getElementById("error");
+    let data;
     try {
-      // Both calls go to this nginx, which proxies /kuma/ to Uptime Kuma.
-      const [page, beats] = await Promise.all([
-        fetch(`/kuma/api/status-page/${SLUG}`).then(r => { if (!r.ok) throw new Error(`status page: HTTP ${r.status}`); return r.json(); }),
-        fetch(`/kuma/api/status-page/heartbeat/${SLUG}`).then(r => { if (!r.ok) throw new Error(`heartbeat: HTTP ${r.status}`); return r.json(); }),
-      ]);
-      if (!page.publicGroupList) throw new Error(page.msg || `status page "${SLUG}" not found in Uptime Kuma`);
-      const byName = {};
-      for (const group of page.publicGroupList) {
-        for (const m of group.monitorList) {
-          const list = beats.heartbeatList[m.id] || [];
-          const last = list[list.length - 1];
-          // `beats`: the last 50 checks, for the heartbeat bar and the sparkline.
-          byName[m.name] = { status: last ? last.status : null, uptime: beats.uptimeList[`${m.id}_24`], beats: list.slice(-BEATS) };
-        }
-      }
-      err.style.display = "none";
-      render(byName, true);
+      const r = await fetch(API, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      data = await r.json();
     } catch (e) {
-      err.textContent = `Could not read Uptime Kuma: ${e.message}`;
-      err.style.display = "block";
-      render({}, false);
+      data = { kuma: "portal_down", slug: "lab", services: [], errors: [{ source: "portal", message: `${API} did not answer (${e.message})` }] };
     }
+    render(data);
   }
 
-  render({}, null);    // first paint: every card shows CHECKING until Kuma answers
+  render(null);        // first paint: "Loading services…" until the API answers
   refresh();
   setInterval(refresh, 30000);
 </script>
