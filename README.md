@@ -84,6 +84,7 @@ stacks/    one folder per Docker Compose stack (added slice by slice)
 - Ansible: install Docker with a playbook, later NetBox as inventory
 - GitHub Actions to validate compose files
 - Remote VPN access (port forward + DDNS)
+- Pi-hole exporter: DNS query and block counts in Prometheus/Grafana
 
 ## Docs
 
