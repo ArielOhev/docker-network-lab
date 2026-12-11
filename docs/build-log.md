@@ -82,3 +82,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Logs: FTL started, web server on 80/443 (self-signed cert for pi.hole created).
 - From the VM through the bridge leg: `dig @172.30.0.53 netbox.lab.home.arpa` → `192.168.1.20` (local record); `google.com` → resolved via upstream. `br-lab` now UP.
 - Web UI reached from the PC at `http://192.168.1.53/admin` (macvlan leg).
+
+### 2.4 Client test (PC DNS left unchanged)
+- From the Windows PC: `nslookup netbox.lab.home.arpa 192.168.1.53` → `192.168.1.20` (Server: pi.hole). Pi-hole works for LAN clients.
+- Windows' default resolver uses the router's IPv6 DNS (`2a0d:...::1`, from router advertisements), so the PC does not use Pi-hole unless configured.
+- Decision: leave the PC's DNS settings untouched (lab only). Test with an explicit server; open web UIs by IP:port. Optional for later: split DNS with a Windows NRPT rule for `.lab.home.arpa` only.
+
+**Slice 2 done.**

@@ -40,3 +40,11 @@ that one LAN address and never collides with the router's DHCP pool.
 Local records are defined in `compose.yaml` (`FTLCONF_dns_hosts`), not clicked
 in the UI, so they are versioned in Git. Settings set by environment variables
 are read-only in the Pi-hole UI.
+
+## Client DNS left unchanged
+The home network has IPv6, and Windows uses the router's IPv6 DNS server
+first, so pointing only IPv4 DNS at Pi-hole is not enough. The owner chose not
+to change the PC's network settings for a lab. Pi-hole is tested with an
+explicit server (`nslookup <name> 192.168.1.53`) and services are opened by
+IP:port. A clean option for later is split DNS: a Windows NRPT rule that sends
+only `.lab.home.arpa` to Pi-hole.

@@ -12,7 +12,7 @@ rebuilt from this repo.
 | # | Slice | Status |
 |---|---|---|
 | 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | ✅ Done (Ubuntu 26.04, Docker 29.10, Compose 5.8) |
-| 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | 🟡 In progress (2.1 macvlan test passed, 2.2 networks, 2.3 Pi-hole running) |
+| 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ✅ Done (Pi-hole 2026.11.0 at 192.168.1.53 + 172.30.0.53) |
 | 3 | NetBox (netbox-docker) documenting the lab | ⚪ Not started |
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ⚪ Not started |
