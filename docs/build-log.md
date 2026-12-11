@@ -75,3 +75,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Test container and network removed. `host/promisc-ens33.service` installed and enabled (promisc survives reboot).
 - `scripts/create-networks.sh` created `lan` (macvlan on ens33, ip-range 192.168.1.53/32) and `lab` (bridge 172.30.0.0/24, Linux interface `br-lab`).
 - `br-lab` shows DOWN until a container attaches (normal: a bridge with no ports up).
+
+### 2.3 Pi-hole running
+- `stacks/dns/.env` created with `read -rsp` (password not echoed, not in shell history), `chmod 600`.
+- `docker compose --env-file ../../.env --env-file .env up -d` → image `pihole/pihole:2026.11.0`.
+- Logs: FTL started, web server on 80/443 (self-signed cert for pi.hole created).
+- From the VM through the bridge leg: `dig @172.30.0.53 netbox.lab.home.arpa` → `192.168.1.20` (local record); `google.com` → resolved via upstream. `br-lab` now UP.
+- Web UI reached from the PC at `http://192.168.1.53/admin` (macvlan leg).
