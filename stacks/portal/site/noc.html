@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>docker-lab NOC · NOC</title>
+  <script>
+    // Dark is the default. A saved "light" choice is applied before the page
+    // is drawn, so it never flashes.
+    try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="app" href="/">
+      <span class="app-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="2"/><circle cx="4.5" cy="15" r="2"/><circle cx="15.5" cy="15" r="2"/><path d="M9 6.3 5.5 13.2M11 6.3l3.5 6.9M6.5 15h7"/></svg>
+      </span>
+      docker-lab NOC
+    </a>
+    <nav class="nav" aria-label="Main">
+      <p class="nav-label">MONITORING</p>
+      <ul>
+        <li><a class="nav-item" href="/">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><path d="M2 10h3l2.5-6 3.5 12 2.5-6H18"/></svg></span>Status</a></li>
+        <li><a class="nav-item" href="/noc.html" aria-current="page">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><path d="M3 14a7 7 0 1 1 14 0"/><path d="m10 14 3.5-5"/></svg></span>NOC</a></li>
+        <li><span class="nav-item is-soon" aria-disabled="true">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><circle cx="4.5" cy="5" r="2"/><circle cx="15.5" cy="5" r="2"/><circle cx="10" cy="15" r="2"/><path d="M6.5 5h7M5.6 6.8l3.3 6.4M14.4 6.8l-3.3 6.4"/></svg></span>Topology<span class="soon">Soon<span class="sr-only">, not available yet</span></span></span></li>
+      </ul>
+    </nav>
+    <div class="side-foot">
+      <div class="host-card"><b>docker-lab</b><span class="mono">192.168.1.20</span> <span>· Ubuntu VM</span></div>
+      <fieldset class="theme" id="theme">
+        <legend class="sr-only">Colour theme</legend>
+        <label><input type="radio" name="theme" value="dark">Dark</label>
+        <label><input type="radio" name="theme" value="light">Light</label>
+      </fieldset>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="page-head">
+      <div>
+        <h1>NOC</h1>
+        <p>Load, traffic and DNS on docker-lab (<span class="mono">192.168.1.20</span>)</p>
+      </div>
+      <div class="head-right">
+        <time class="clock" id="clock">--:--:--</time>
+        <span class="live" id="live">CONNECTING</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <button class="btn" id="refresh-now" type="button">
+        <svg class="icon" viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v3.8h-3.8"/></svg>Refresh now</button>
+      <span class="sync" id="fresh">Not synced yet</span>
+      <div class="sources" id="sources" aria-label="Data sources"></div>
+    </div>
+    <div class="errors" id="errors" role="alert"></div>
+
+    <!-- Down right now: Kuma monitors not UP + Prometheus targets with up == 0. -->
+    <section class="verdict loading" id="down" aria-labelledby="down-title">
+      <div class="verdict-head"><h2 id="down-title">Checking what is down…</h2></div>
+    </section>
+    <p class="sr-only" id="announce" aria-live="polite"></p>
+
+    <div class="section-head"><h2>Host</h2><span>docker-lab, from node-exporter · marks at 70 % and 90 %</span></div>
+    <div class="gauges" id="host"></div>
+
+    <div class="section-head"><h2>Traffic on <code>ens33</code></h2><span>bits per second, last 30 min</span></div>
+    <div class="chart-card" id="traffic"></div>
+
+    <div class="section-head"><h2>Pi-hole DNS</h2><span>Pi-hole v6 API · last 24 h</span></div>
+    <div id="dns"></div>
+
+    <div class="section-head"><h2>Containers</h2><span id="containers-sub">from cAdvisor</span></div>
+    <div id="containers"></div>
+
+    <footer>
+      <p>Data from Prometheus (node-exporter, cAdvisor), Pi-hole and Uptime Kuma through the portal API <code>/api/noc</code>, refreshed every 30 s.</p>
+      <p>Served by the portal backend (FastAPI) from a custom multi-stage image.</p>
+    </footer>
+  </main>
+
+<script src="common.js"></script>
+<script>
+  // The page draws what GET /api/noc returns. Queries, the Pi-hole login and
+  // the timeouts all live in the backend (app/noc.py).
+  const API = "/api/noc";
+  const SOURCES = { prometheus: "Prometheus", pihole: "Pi-hole", kuma: "Uptime Kuma", portal: "Portal API" };
+  let lastData = null;          // last good answer, kept on screen if the API fails
+  let lastGood = null;          // time of that answer
+  let lastHeadline = "";        // so the screen reader only hears changes
+  let apiDown = false;          // true while /api/noc itself does not answer
+  // What an empty section says: still loading, or the API itself is down.
+  const noApi = () => apiDown ? "No data: the portal API did not answer." : "Loading…";
+
+  // ---- number formats ----
+  const int = n => n == null ? "—" : Math.round(n).toLocaleString("en-US");
+  const short = v => v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  function bps(v) {                                   // SI units, as network gear shows them
+    if (v == null) return ["—", ""];
+    for (const [unit, f] of [["Gb/s", 1e9], ["Mb/s", 1e6], ["kb/s", 1e3]]) if (v >= f) return [short(v / f), unit];
+    return [v.toFixed(0), "b/s"];
+  }
+  function bytes(v) {                                 // binary units, as Docker shows memory
+    if (v == null) return "—";
+    for (const [unit, f] of [["GiB", 2 ** 30], ["MiB", 2 ** 20], ["KiB", 2 ** 10]]) if (v >= f) return `${short(v / f)} ${unit}`;
+    return `${v} B`;
+  }
+  const axisLabel = v => { const [n, unit] = bps(v); return `${parseFloat(n)} ${unit}`; };   // "3 Mb/s", not "3.00 Mb/s"
+  const level = pct => pct == null ? "" : pct >= 90 ? "crit" : pct >= 70 ? "warn" : "";
+  // A round top for the graph's Y axis, close above the peak; its quarters
+  // (the grid lines) stay round numbers too.
+  function niceMax(v) {
+    if (!(v > 0)) return 1000;
+    const p = 10 ** Math.floor(Math.log10(v));
+    return [1, 1.2, 1.6, 2, 2.4, 3.2, 4, 6, 8, 10].map(m => m * p).find(m => m >= v);
+  }
+  const sourceFailed = (data, src) => data.errors.find(e => e.source === src);
+
+  // ---- 1. Down right now ----
+  function renderDown(data, apiFailed) {
+    const box = $("down");
+    const rows = data ? data.down : [];
+    const kumaErr = data && sourceFailed(data, "kuma"), promErr = data && sourceFailed(data, "prometheus");
+    const blind = [kumaErr && "Uptime Kuma", promErr && "Prometheus"].filter(Boolean);
+    let mood, headline, list = "";
+    const hint = text => `<li class="hint"><span>${text}</span></li>`;
+
+    if (!data) {
+      mood = "blind"; headline = "Down list unknown — portal API not reachable";
+      list = hint("The page could not reach <code>/api/noc</code>. Check the portal: <code>docker compose ps</code> in <code>stacks/portal</code>. Retrying every 30 s.");
+    } else {
+      const downCount = rows.filter(r => r.state === "down").length;
+      list = rows.map(r => {
+        const cls = r.state === "down" ? "down" : "pending";
+        return `<li><span class="src"><i class="dot ${cls}"></i>${r.source === "kuma" ? "KUMA MONITOR" : "PROM TARGET"}</span>
+          <span class="n-name">${esc(r.name)}</span>
+          <span><span class="pill ${cls}">${esc(r.state.toUpperCase())}</span></span>
+          <span class="n-addr">${esc(r.detail || "no message")}</span></li>`;
+      }).join("");
+      if (blind.length) list += hint(`Not checked: ${blind.join(" and ")} did not answer, so this list may be incomplete.`);
+      if (downCount) { mood = "down"; headline = `${downCount} down right now`; }
+      else if (rows.length) { mood = "check"; headline = `${rows.length} not up right now`; }
+      else if (blind.length) { mood = "check"; headline = "Nothing down that we can see"; }
+      else { mood = "ok"; headline = "Nothing down right now"; list = "<li>NIL · EVERY KUMA MONITOR UP · NO PROMETHEUS TARGET DOWN</li>"; }
+      if (apiFailed) headline += " (last known)";
+    }
+    box.className = `verdict ${mood}`;
+    box.innerHTML = `<div class="verdict-head"><h2 id="down-title">${headline}</h2></div>
+      <ol class="notams down-list" aria-label="Down right now">${list}</ol>`;
+    if (headline !== lastHeadline) { $("announce").textContent = headline; lastHeadline = headline; }
+  }
+
+  // ---- 2. Host gauges ----
+  function renderHost(data) {
+    const h = data ? data.host : {};
+    const gauge = (name, pct, what) => {
+      const lv = level(pct);
+      const val = pct == null ? "—" : pct.toFixed(1);
+      return `<section class="gauge ${lv}" aria-label="${name} ${val} percent">
+        <div class="gauge-top"><h3>${name}</h3><span class="val">${val}<small>%</small></span></div>
+        <div class="bar ${lv}" aria-hidden="true"><i style="width:${Math.min(pct ?? 0, 100)}%"></i></div>
+        <p>${what}</p></section>`;
+    };
+    $("host").innerHTML =
+      gauge("CPU", h.cpu_pct, "busy, all cores, 1 min average") +
+      gauge("RAM", h.ram_pct, "used; page cache counts as free") +
+      gauge("DISK", h.disk_pct, "used on the root file system <code>/</code>");
+  }
+
+  // ---- 3. ens33 traffic graph (SVG, no library) ----
+  function renderTraffic(data) {
+    const t = data && data.traffic;
+    if (!t || !t.rx_bps.length) {
+      $("traffic").innerHTML = `<p class="empty-note">${!data ? noApi() : sourceFailed(data, "prometheus") ? "No traffic data: Prometheus did not answer." : "No traffic data yet."}</p>`;
+      return;
+    }
+    const W = 600, H = 200;
+    const end = t.rx_bps[t.rx_bps.length - 1][0], start = end - t.window_s;
+    const values = [...t.rx_bps, ...t.tx_bps].map(p => p[1]).filter(v => v != null);
+    const top = niceMax(Math.max(...values, 1) * 1.1);
+    const x = time => ((time - start) / t.window_s) * W;
+    const y = v => H - (v / top) * H;
+    // Lines break where Prometheus has no point, instead of drawing a false slope.
+    const segments = pts => {
+      const out = []; let cur = [];
+      for (const [time, v] of pts) { if (v == null) { if (cur.length) out.push(cur); cur = []; } else cur.push([x(time), y(v)]); }
+      if (cur.length) out.push(cur);
+      return out;
+    };
+    const line = segs => segs.map(s => "M" + s.map(p => p.map(n => n.toFixed(1)).join(",")).join("L")).join("");
+    const area = segs => segs.map(s => `M${s[0][0].toFixed(1)},${H}L` + s.map(p => p.map(n => n.toFixed(1)).join(",")).join("L") + `L${s[s.length - 1][0].toFixed(1)},${H}Z`).join("");
+    const rx = segments(t.rx_bps), tx = segments(t.tx_bps);
+    const last = pts => { for (let i = pts.length - 1; i >= 0; i--) if (pts[i][1] != null) return pts[i][1]; return null; };
+    const peak = pts => Math.max(...pts.map(p => p[1] ?? 0));
+    const [rxNow, rxU] = bps(last(t.rx_bps)), [txNow, txU] = bps(last(t.tx_bps));
+    const grid = [0, .25, .5, .75, 1];
+
+    $("traffic").innerHTML = `
+      <dl class="chart-legend">
+        <div><dt><i class="swatch rx"></i>IN (RECEIVED)</dt><dd><b>${rxNow}</b>${rxU}</dd></div>
+        <div><dt><i class="swatch tx"></i>OUT (SENT)</dt><dd><b>${txNow}</b>${txU}</dd></div>
+        <span class="peak">Peak in ${t.window_s / 60} min: in <span class="mono">${bps(peak(t.rx_bps)).join(" ")}</span> · out <span class="mono">${bps(peak(t.tx_bps)).join(" ")}</span></span>
+      </dl>
+      <div class="plot">
+        <div class="y-axis" aria-hidden="true">${grid.map(f => `<span style="top:${(1 - f) * 100}%">${f ? axisLabel(top * f) : "0"}</span>`).join("")}</div>
+        <svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"
+             aria-label="ens33 traffic, last ${t.window_s / 60} minutes: in now ${rxNow} ${rxU}, out now ${txNow} ${txU}">
+          ${grid.map(f => `<line class="grid" x1="0" x2="${W}" y1="${y(top * f)}" y2="${y(top * f)}"/>`).join("")}
+          <path class="area" d="${area(rx)}"/>
+          <path class="line tx" d="${line(tx)}"/>
+          <path class="line rx" d="${line(rx)}"/>
+        </svg>
+      </div>
+      <div class="x-axis" aria-hidden="true"><span>−30 min</span><span>−20 min</span><span>−10 min</span><span>now</span></div>`;
+  }
+
+  // ---- 4. Pi-hole DNS ----
+  function renderDns(data) {
+    const d = data && data.dns;
+    if (!d) {
+      $("dns").innerHTML = `<p class="empty-note">${data ? "No DNS stats from Pi-hole: see the red note above." : noApi()}</p>`;
+      return;
+    }
+    const stat = (name, value, unit = "") => `<div><dt>${name}</dt><dd>${value}${unit ? `<small>${unit}</small>` : ""}</dd></div>`;
+    $("dns").innerHTML = `<dl class="stats">
+      ${stat("TOTAL QUERIES", int(d.total_queries))}
+      ${stat("BLOCKED", int(d.blocked))}
+      ${stat("BLOCKED SHARE", d.percent_blocked.toFixed(1), "%")}
+      ${stat("ACTIVE CLIENTS", int(d.active_clients))}
+      ${stat("BLOCKLIST DOMAINS", int(d.blocklist_domains))}</dl>`;
+  }
+
+  // ---- 5. Containers, busiest first ----
+  function renderContainers(data) {
+    const list = data ? data.containers : [];
+    $("containers-sub").textContent = list.length ? `${list.length} running · busiest first · CPU 100 % = one core` : "from cAdvisor";
+    if (!list.length) {
+      $("containers").innerHTML = `<p class="empty-note">${!data ? noApi() : sourceFailed(data, "prometheus") ? "No container data: Prometheus did not answer." : "cAdvisor reports no containers."}</p>`;
+      return;
+    }
+    const rows = list.map(c => `<tr><td>${esc(c.name)}</td>
+        <td class="num"><span class="cpu-cell"><span class="bar ${level(c.cpu_pct)}" aria-hidden="true"><i style="width:${Math.max(Math.min(c.cpu_pct ?? 0, 100), c.cpu_pct > 0 ? 1.5 : 0)}%"></i></span>${c.cpu_pct == null ? "—" : c.cpu_pct.toFixed(1) + " %"}</span></td>
+        <td class="num">${bytes(c.ram_bytes)}</td></tr>`).join("");
+    $("containers").innerHTML = `<div class="table-card"><table class="ctab">
+      <thead><tr><th>Container</th><th class="num">CPU</th><th class="num">RAM</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  }
+
+  // ---- header: LIVE pill, sync time, sources, red notes ----
+  function renderHeader(data, apiFailed, apiError) {
+    const now = hhmmss(new Date());
+    const errors = [...(data ? data.errors : []), ...(apiFailed ? [{ source: "portal", message: `${API} did not answer (${apiError})` }] : [])];
+    const pill = apiFailed ? ["stale", "OFFLINE"] : errors.length ? ["partial", "PARTIAL"] : ["on", "LIVE"];
+    $("live").className = `live ${pill[0]}`;
+    $("live").textContent = pill[1];
+    $("fresh").innerHTML = lastGood
+      ? `Last sync <span class="mono">${lastGood}</span>${apiFailed ? ` · <span class="failed">failed <span class="mono">${now}</span></span>` : ""}`
+      : `<span class="failed">Sync failed <span class="mono">${now}</span>, no good read yet</span>`;
+    $("sources").innerHTML = ["prometheus", "pihole", "kuma"].map(src => {
+      const cls = apiFailed ? "" : errors.some(e => e.source === src) ? "down" : "up";
+      return `<span><i class="dot ${cls}"></i>${SOURCES[src]}<span class="sr-only">: ${cls === "up" ? "answered" : cls === "down" ? "failed" : "unknown"}</span></span>`;
+    }).join("");
+    $("errors").innerHTML = errors.map(e => `<p><b>${esc(SOURCES[e.source] || e.source)}</b>${esc(e.message)}</p>`).join("");
+  }
+
+  function render(data, apiFailed = false, apiError = "") {
+    renderHeader(data, apiFailed, apiError);
+    renderDown(data, apiFailed);
+    renderHost(data);
+    renderTraffic(data);
+    renderDns(data);
+    renderContainers(data);
+  }
+
+  // ---- one call to our own backend; it talks to Prometheus, Pi-hole and Kuma ----
+  async function refresh() {
+    try {
+      lastData = await getJson(API);
+      lastGood = hhmmss(new Date());
+      apiDown = false;
+      render(lastData);
+    } catch (e) {
+      apiDown = true;
+      render(lastData, true, e.message);   // keep the last numbers, flagged OFFLINE
+    }
+  }
+
+  renderHost(null); renderTraffic(null); renderDns(null); renderContainers(null);
+  startRefresh(refresh, 30000);
+</script>
+</body>
+</html>

@@ -11,6 +11,13 @@ services:
     environment:
       KUMA_URL: http://uptime-kuma:3001   # Uptime Kuma by container name on `lab`
       KUMA_SLUG: lab                      # Kuma status page the portal reads
+      PROMETHEUS_URL: http://prometheus:9090   # Prometheus by container name on `lab`
+      PIHOLE_URL: http://172.30.0.53/api       # Pi-hole's fixed IP on `lab`
+    # PIHOLE_APP_PASSWORD comes only from .env (git-ignored, chmod 600).
+    # required: false lets the portal start without it; NOC then shows the error.
+    env_file:
+      - path: .env
+        required: false
     ports:
       - "8080:8000"                       # host 8080 -> uvicorn 8000 (same URL as v1)
     networks:
