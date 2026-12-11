@@ -16,7 +16,8 @@ rebuilt from this repo.
 | 3 | NetBox (netbox-docker) documenting the lab | ⚪ Not started |
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ⚪ Not started |
-| 6 | README, screenshots, publish | ⚪ Not started |
+| 6 | Lab portal: status page in a custom Docker image (Dockerfile) | ⚪ Not started |
+| 7 | README, screenshots, publish | ⚪ Not started |
 
 ## Architecture (target)
 
