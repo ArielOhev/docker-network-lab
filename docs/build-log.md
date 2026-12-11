@@ -89,3 +89,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Decision: leave the PC's DNS settings untouched (lab only). Test with an explicit server; open web UIs by IP:port. Optional for later: split DNS with a Windows NRPT rule for `.lab.home.arpa` only.
 
 **Slice 2 done.**
+
+## Slice 3: NetBox
+
+### 3.1 First start
+- `./gen-env.sh` → random secrets in `stacks/netbox/.env`. `./nb.sh pull` cloned netbox-docker tag 5.1.2 (detached HEAD, expected) and pulled netbox v4.7-5.1.2, postgres:18-alpine, valkey:9.1-alpine.
+- `./nb.sh up -d`: postgres, redis, redis-cache healthy; **netbox marked unhealthy** after upstream's 90 s `start_period` because first start applies ~400 DB migrations; worker not started (`depends_on: service_healthy`).
+- Logs showed migrations finished and granian listening on 8080. Fix: rerun `up -d`; override now sets `healthcheck.start_period: 300s` for fresh installs.

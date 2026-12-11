@@ -19,6 +19,10 @@ services:
       - "8000:8080"          # host 8000 -> NetBox web (8080 inside)
     environment: *netbox-secrets
     restart: unless-stopped
+    healthcheck:
+      # First start runs ~400 database migrations; on 2 vCPU that takes
+      # longer than upstream's 90 s, so the container was marked unhealthy.
+      start_period: 300s
   netbox-worker:
     environment: *netbox-secrets
     restart: unless-stopped
