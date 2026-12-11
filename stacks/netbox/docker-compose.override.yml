@@ -1,0 +1,36 @@
+# Our changes on top of netbox-docker's docker-compose.yml.
+# Upstream's env/*.env files ship example passwords; every secret is
+# overridden here from stacks/netbox/.env (git-ignored, made by gen-env.sh).
+name: netbox
+
+x-netbox-secrets: &netbox-secrets
+  SECRET_KEY: ${NETBOX_SECRET_KEY:?run ./gen-env.sh first}
+  API_TOKEN_PEPPER_1: ${NETBOX_API_TOKEN_PEPPER:?run ./gen-env.sh first}
+  DB_PASSWORD: ${NETBOX_DB_PASSWORD:?run ./gen-env.sh first}
+  REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?run ./gen-env.sh first}
+  REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?run ./gen-env.sh first}
+  # Expose /metrics for Prometheus (slice 4)
+  METRICS_ENABLED: "true"
+  TIME_ZONE: Asia/Jerusalem
+
+services:
+  netbox:
+    ports:
+      - "8000:8080"          # host 8000 -> NetBox web (8080 inside)
+    environment: *netbox-secrets
+    restart: unless-stopped
+  netbox-worker:
+    environment: *netbox-secrets
+    restart: unless-stopped
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${NETBOX_DB_PASSWORD:?run ./gen-env.sh first}
+    restart: unless-stopped
+  redis:
+    environment:
+      REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?run ./gen-env.sh first}
+    restart: unless-stopped
+  redis-cache:
+    environment:
+      REDIS_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?run ./gen-env.sh first}
+    restart: unless-stopped
