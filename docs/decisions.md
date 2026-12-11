@@ -68,3 +68,7 @@ that only allows read-only API calls (Roadmap).
 - **Why:** upstream recommends it; arp-scan needs layer-2 access to the LAN and `ens33` already has it. Fewer moving parts than adding another IP to the `lan` ip-range.
 - **Trade-off:** host networking skips Docker's network isolation, so the container is limited instead with `cap_drop: ALL`, a few `cap_add`, and `read_only: true`. Ports aren't Docker-published, so ufw controls access to 20211.
 - **Side effect:** because of macvlan host isolation, the host can't ARP Pi-hole's macvlan address (192.168.1.53), so NetAlertX may not list it.
+
+## Nextcloud and Vaultwarden dropped
+- **Choice:** keep Heimdall and Traefik from the course's extra services; drop Nextcloud and Vaultwarden.
+- **Why:** NetBox already shows an app with its database on a private network. Vaultwarden is one more app. Traefik (reverse proxy, TLS, name-based routing) is the part closest to a network / DC role, so the time goes there.

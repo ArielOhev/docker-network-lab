@@ -177,3 +177,6 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 ### 7.1 Heimdall
 - `stacks/heimdall`: `lscr.io/linuxserver/heimdall:v2.8.5-ls376` on `lab`, UI on 8081, `PUID/PGID=1000` so files in the volume belong to the Linux user, not root.
 - Tiles: Pi-hole, NetBox, Grafana, Uptime Kuma, NetAlertX, WireGuard (WG-Easy).
+- Scope change: Nextcloud and Vaultwarden dropped (Ariel's decision). Nextcloud's lesson (app + DB on a private network) is already covered by NetBox; Vaultwarden adds little for a network role. Slice 8 is Traefik only.
+
+**Slice 7 done.**
