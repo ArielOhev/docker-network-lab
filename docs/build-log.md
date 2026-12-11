@@ -128,3 +128,11 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Prometheus data source came from provisioning (`grafana/provisioning/datasources/prometheus.yml`), no manual setup.
 - Imported dashboard 1860 (Node Exporter Full) via `/dashboard/import`: node `docker-lab`, instance 172.30.0.1:9100, 2 cores, 7 GiB RAM, 37 GiB root FS. Network panel shows ens33, docker0, br-lab, the NetBox project bridge and one veth per container.
 - Imported dashboard 14282 (Cadvisor exporter): per-container CPU, memory and network with real container names (pihole, grafana, netbox-netbox-1, ...), so cAdvisor 0.61.1 works with Docker 29. NetBox is the biggest consumer (~1.1 GiB RAM).
+
+### 4.4 Uptime Kuma metrics in Prometheus
+- Created a Kuma API key (Settings → API Keys). The first key was pasted into chat by mistake, so it was deleted and replaced.
+- Saved the key with `read -rsp` into `stacks/monitoring/secrets/kuma_api_key` (44 bytes, mode 644: Prometheus runs as `nobody` inside the container).
+- Gotcha: `secrets/` was owned by root, because `docker compose up` in 4.2 created the missing bind-mount folder as root → `Permission denied`. Fixed with `sudo chown`. The repo now ships `secrets/.keep` so the folder exists after clone.
+- Enabled the `uptime-kuma` job (basic auth, API key as password), `docker compose restart prometheus` (config is read at start). All 6 targets UP.
+
+**Slice 4 done.**
