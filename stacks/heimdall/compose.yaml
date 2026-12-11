@@ -1,0 +1,26 @@
+# Heimdall: a start page with a tile for every lab service.
+# Run: docker compose up -d   UI: http://192.168.1.20:8081
+name: heimdall
+
+services:
+  heimdall:
+    image: lscr.io/linuxserver/heimdall:v2.8.5-ls376
+    container_name: heimdall
+    restart: unless-stopped
+    environment:
+      PUID: "1000"            # files in the volume belong to the first Linux user
+      PGID: "1000"
+      TZ: Asia/Jerusalem
+    ports:
+      - "8081:80"
+    volumes:
+      - heimdall-config:/config   # tiles, settings, uploaded icons
+    networks:
+      - lab
+
+volumes:
+  heimdall-config:
+
+networks:
+  lab:
+    external: true
