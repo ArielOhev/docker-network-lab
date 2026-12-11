@@ -171,3 +171,9 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Screenshot not committed: it shows home device names, MACs and the public IP.
 
 **Slice 6 done.**
+
+## Slice 7: Heimdall + Nextcloud
+
+### 7.1 Heimdall
+- `stacks/heimdall`: `lscr.io/linuxserver/heimdall:v2.8.5-ls376` on `lab`, UI on 8081, `PUID/PGID=1000` so files in the volume belong to the Linux user, not root.
+- Tiles: Pi-hole, NetBox, Grafana, Uptime Kuma, NetAlertX, WireGuard (WG-Easy).

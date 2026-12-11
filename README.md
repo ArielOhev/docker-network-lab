@@ -17,7 +17,7 @@ rebuilt from this repo.
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ✅ Done: 6 Prometheus targets UP, Grafana node + container dashboards |
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ✅ Done: phone over WireGuard reaches lab services by name |
 | 6 | NetAlertX: network device discovery (ARP scan on the LAN) | ✅ Done: 13 devices found (LAN + lab bridge) |
-| 7 | Home services: Heimdall dashboard, Nextcloud + MariaDB | ⚪ Not started |
+| 7 | Home services: Heimdall dashboard, Nextcloud + MariaDB | 🟡 In progress (7.1 Heimdall) |
 | 8 | Traefik reverse proxy (HTTPS) + Vaultwarden | ⚪ Not started |
 | 9 | Lab portal: status page in a custom Docker image (Dockerfile) | ⚪ Not started |
 | 10 | README, screenshots, publish | ⚪ Not started |
