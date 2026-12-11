@@ -64,3 +64,16 @@ docker run --rm hello-world
 ## 7. Docker metrics (for Prometheus, Slice 4)
 Copy [daemon.json](daemon.json) to `/etc/docker/daemon.json`, then
 `sudo systemctl restart docker`.
+
+## 8. Topology export for the portal (Slice 9.5)
+The portal's Topology tab reads `stacks/portal/data/topology.json`, written by
+[`scripts/export-topology.sh`](../scripts/export-topology.sh) every minute by a
+systemd timer. The portal has no Docker socket. The service runs as `arieloh`
+(in the `docker` group), not root.
+```bash
+sudo cp host/portal-topology.service host/portal-topology.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now portal-topology.timer   # enable the timer, not the service
+systemctl list-timers portal-topology.timer         # NEXT within a minute
+journalctl -u portal-topology.service -n 5 --no-pager
+```

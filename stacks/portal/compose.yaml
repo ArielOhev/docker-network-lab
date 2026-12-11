@@ -13,11 +13,19 @@ services:
       KUMA_SLUG: lab                      # Kuma status page the portal reads
       PROMETHEUS_URL: http://prometheus:9090   # Prometheus by container name on `lab`
       PIHOLE_URL: http://172.30.0.53/api       # Pi-hole's fixed IP on `lab`
-    # PIHOLE_APP_PASSWORD comes only from .env (git-ignored, chmod 600).
+      TOPOLOGY_FILE: /data/topology.json      # written by scripts/export-topology.sh
+    # ../../.env: the lab's network values (HOST_IP, LAN_IF, LAN_GATEWAY, ...),
+    # the same file every stack uses. No secrets in it.
+    # .env: PIHOLE_APP_PASSWORD only (git-ignored, chmod 600).
     # required: false lets the portal start without it; NOC then shows the error.
     env_file:
+      - path: ../../.env
       - path: .env
         required: false
+    volumes:
+      # The folder, not the file: the script replaces the file with mv, and a
+      # single-file bind mount would keep showing the old one.
+      - ./data:/data:ro
     ports:
       - "8080:8000"                       # host 8080 -> uvicorn 8000 (same URL as v1)
     networks:

@@ -19,7 +19,7 @@ rebuilt from this repo.
 | 6 | NetAlertX: network device discovery (ARP scan on the LAN) | ✅ Done: 13 devices found (LAN + lab bridge) |
 | 7 | Heimdall start page | ✅ Done: tiles for every lab service |
 | 8 | Traefik reverse proxy | ⏭️ Skipped, moved to Roadmap |
-| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | 🟡 In progress: v1 page, v2 FastAPI in a multi-stage non-root image, Status tab (`/api/status`) and NOC tab (`/api/noc`) |
+| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | 🟡 In progress: v2 FastAPI portal in a multi-stage non-root image with Status, NOC and Topology tabs; 9.6 wrap-up left |
 | 10 | README, screenshots, publish | ⚪ Not started |
 
 ## Architecture (target)

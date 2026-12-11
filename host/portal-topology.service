@@ -1,0 +1,13 @@
+# /etc/systemd/system/portal-topology.service
+# Exports the Docker network topology for the lab portal's Topology tab.
+# Started every minute by portal-topology.timer; runs once and exits.
+[Unit]
+Description=Export Docker network topology for the lab portal
+After=docker.service
+Wants=docker.service
+
+[Service]
+Type=oneshot
+# Not root: arieloh is in the docker group, which is all the script needs.
+User=arieloh
+ExecStart=/home/arieloh/docker-network-lab/scripts/export-topology.sh

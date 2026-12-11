@@ -225,3 +225,23 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Tests: live → no errors, nothing down, CPU 24.8 %, RAM 49.6 %, disk 50.5 %, 1,433 DNS queries, 16 containers. Test containers on `lab`: wrong password → `Pi-hole rejected the app password (HTTP 401)`; no password → `PIHOLE_APP_PASSWORD is not set`; wrong `PROMETHEUS_URL` → `Prometheus not reachable (ConnectError)`, Pi-hole still shown. Down-list logic fed made-up data (Kuma DOWN + PENDING, Prometheus target down). `ruff`, `mypy --strict` pass; new colours pass AA; both page scripts run in Node (`node:24-alpine`, throwaway) against live, failed-source and API-down data. Not looked at in a browser yet (no browser on the VM).
 - Known limit: a value from `env_file` is visible to anyone who can run `docker inspect portal` on the host. Fine for this lab; Docker secrets would avoid it.
 - **Still to verify (Ariel):** numbers match Grafana and the Pi-hole dashboard; the ens33 graph moves during a download on the VM.
+
+### 9.5 Topology tab: `GET /api/topology` and the SVG map (2026-12-11)
+- Live networks first: `lab` (bridge `br-lab`, 8 containers), `lan` (macvlan on `ens33`, ip-range `192.168.1.53/32`, Pi-hole only), `netbox_default` (bridge, 5 NetBox containers), `host` (node-exporter and netalertx, no IP of their own), `bridge` and `none` empty.
+- `scripts/export-topology.sh`: `docker network inspect $(docker network ls -q)` into a temp file in `stacks/portal/data/`, `chmod 644`, then `mv` (an atomic rename on the same file system, so the portal never reads half a file). `data/` is git-ignored (`**/data/`).
+- `host/portal-topology.service` (`Type=oneshot`, `User=arieloh`: the docker group is enough, no root) and `host/portal-topology.timer` (`OnBootSec=1min`, `OnUnitActiveSec=1min`). `systemd-analyze verify` clean. Ariel installed them: `sudo cp … /etc/systemd/system/`, `sudo systemctl daemon-reload`, `sudo systemctl enable --now portal-topology.timer`. Steps also in `host/setup.md` §8.
+- Portal: `./data:/data:ro`. The **folder**, not the file: a single-file bind mount pins the old inode, so after the script's `mv` the container would keep seeing the old file. Write test inside the container: "Read-only file system". The root `.env` (network values only, no secrets) is now an `env_file`, so `HOST_IP`, `LAN_IF` and `LAN_GATEWAY` come from the same place as every stack.
+- `app/topology.py`: reads the file (off the event loop), Kuma and `node_network_up{device="ens33"}` in parallel. It returns networks (driver, subnet, gateway, ip-range, macvlan parent, Linux bridge) with containers (IPv4, MAC, service, Kuma state), the host and its uplink state, the router IP, the file's age (`stale` after 5 min), and `missing`: services whose container is on no network (a stopped container leaves every network and would otherwise just vanish). `SERVICES` now carries each service's container name. Empty `bridge`/`none` are skipped.
+- Page `site/topology.html` (same design as Status and NOC):
+  - The map is our own SVG and layout code, no library: router → `docker-lab` (`ens33`) → network hubs → containers, and Pi-hole between `lan` and `lab` with a link to each.
+  - Link colour comes from Kuma; not-monitored links are grey and dashed.
+  - You can drag nodes, pan, zoom, use Fit view and Reset layout, move nodes with the keyboard, and hover a node for a details card (IP and MAC per network).
+  - Below the map: "Not on the map" and a table with the same data.
+  - The sidebar has no "Soon" left.
+- Checks:
+  - `ruff` and `mypy --strict` pass.
+  - The page was run in jsdom with live, down, missing, stale, no-file and API-down data.
+  - The label overlaps found among the long NetBox names were fixed by spacing the zig-zag more.
+  - The scale is about 0.79 on a laptop canvas.
+- Test: `docker run -d --name maptest --network lab nginx:1.31.11-alpine` → on the map under `lab` after 35 s with `172.30.0.9` / `c2:8b:28:38:a3:ad` (same as `docker inspect`), shown as not monitored; `docker rm -f maptest` → gone after 65 s.
+- Not looked at in a browser yet (no browser on the VM).

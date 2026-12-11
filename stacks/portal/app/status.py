@@ -27,23 +27,55 @@ class Service:
     # monitor is the monitor's name in Uptime Kuma. None means "Uptime Kuma
     # itself", whose state is simply whether it answered.
     monitor: str | None
+    # container is the Docker container name, so the map can colour its node.
+    container: str
 
 
 # SERVICES is every service in the lab, in display order. The order gives the
 # fixed numbers S01, S02, ... so adding a service is one line at the end.
 SERVICES: tuple[Service, ...] = (
-    Service("Pi-hole", "DNS + ad blocking", "http://192.168.1.53/admin", "Pi-hole DNS"),
     Service(
-        "NetBox", "IPAM / DCIM source of truth", "http://192.168.1.20:8000", "NetBox"
+        "Pi-hole",
+        "DNS + ad blocking",
+        "http://192.168.1.53/admin",
+        "Pi-hole DNS",
+        "pihole",
     ),
-    Service("Grafana", "Dashboards", "http://192.168.1.20:3000", "Grafana"),
-    Service("Prometheus", "Metrics database", "http://192.168.1.20:9090", "Prometheus"),
-    Service("Uptime Kuma", "Availability checks", "http://192.168.1.20:3001", None),
     Service(
-        "NetAlertX", "ARP device discovery", "http://192.168.1.20:20211", "NetAlertX"
+        "NetBox",
+        "IPAM / DCIM source of truth",
+        "http://192.168.1.20:8000",
+        "NetBox",
+        "netbox-netbox-1",
     ),
-    Service("WG-Easy", "WireGuard VPN", "http://192.168.1.20:51821", "WG-Easy"),
-    Service("Heimdall", "Start page", "http://192.168.1.20:8081", "Heimdall"),
+    Service("Grafana", "Dashboards", "http://192.168.1.20:3000", "Grafana", "grafana"),
+    Service(
+        "Prometheus",
+        "Metrics database",
+        "http://192.168.1.20:9090",
+        "Prometheus",
+        "prometheus",
+    ),
+    Service(
+        "Uptime Kuma",
+        "Availability checks",
+        "http://192.168.1.20:3001",
+        None,
+        "uptime-kuma",
+    ),
+    Service(
+        "NetAlertX",
+        "ARP device discovery",
+        "http://192.168.1.20:20211",
+        "NetAlertX",
+        "netalertx",
+    ),
+    Service(
+        "WG-Easy", "WireGuard VPN", "http://192.168.1.20:51821", "WG-Easy", "wg-easy"
+    ),
+    Service(
+        "Heimdall", "Start page", "http://192.168.1.20:8081", "Heimdall", "heimdall"
+    ),
 )
 
 
@@ -129,6 +161,11 @@ def _service_state(
     if not beats:
         return State.UNKNOWN, uptime, []
     return KUMA_STATES.get(beats[-1].status, State.UNKNOWN), uptime, beats
+
+
+def service_state(svc: Service, read: KumaRead) -> State:
+    """Return one service's current state from a Kuma read."""
+    return _service_state(svc, read)[0]
 
 
 def build_status(read: KumaRead) -> StatusReport:

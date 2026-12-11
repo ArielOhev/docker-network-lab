@@ -1,0 +1,13 @@
+# /etc/systemd/system/portal-topology.timer
+# Runs portal-topology.service one minute after boot, then one minute after
+# each run, so the portal's map is at most about a minute old.
+[Unit]
+Description=Export Docker network topology every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

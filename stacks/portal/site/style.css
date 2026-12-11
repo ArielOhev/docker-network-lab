@@ -57,8 +57,6 @@ svg.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentCol
 .nav-item .ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--panel-2); }
 .nav-item[aria-current="page"] { background: var(--panel-2); border-color: var(--border-strong); color: var(--text); }
 .nav-item[aria-current="page"] .ico { color: var(--green); background: var(--panel); }
-.nav-item.is-soon { opacity: .72; cursor: default; }
-.soon { margin-left: auto; padding: 4px 9px 3px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .side-foot { margin-top: auto; display: grid; gap: 10px; }
 .host-card { padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); font-size: 13px; }
 .host-card b { display: block; font-size: 14px; }
@@ -349,3 +347,75 @@ footer p { margin: 0 0 4px; }
 
 /* A plain-text hint row inside any verdict card (e.g. "not checked: …"). */
 .verdict .notams li.hint { grid-template-columns: 1fr; font-family: var(--sans); font-size: 14px; color: var(--text); letter-spacing: 0; }
+
+/* =====================================================================
+   Topology page: node-and-link map on a grid canvas (grid lives only here).
+   ===================================================================== */
+.map-card { position: relative; margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+  background-color: var(--panel);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 32px 32px; }
+:root { --grid: rgba(148,160,186,.07); }
+:root[data-theme="light"] { --grid: rgba(79,91,115,.08); }
+.map { display: block; width: 100%; height: clamp(460px, 72vh, 780px); touch-action: none; cursor: grab; user-select: none; }
+.map.panning { cursor: grabbing; }
+
+/* Links: colour from the child's state; unknown is dashed so it never reads as "down". */
+.map .link { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; transition: opacity .2s ease-out; }
+.map .link.up { stroke: var(--green); filter: drop-shadow(0 0 3px var(--glow-green)); }
+.map .link.down { stroke: var(--red); stroke-width: 2.2; filter: drop-shadow(0 0 4px var(--glow-red)); }
+.map .link.pending { stroke: var(--amber); }
+.map .link.none { stroke: var(--muted); stroke-dasharray: 5 5; opacity: .75; }
+.map .link.infra { stroke: var(--blue); filter: drop-shadow(0 0 3px color-mix(in srgb, var(--blue) 55%, transparent)); }
+.map .mid { stroke: none; }
+.map .mid.up { fill: var(--green); }  .map .mid.down { fill: var(--red); }  .map .mid.pending { fill: var(--amber); }
+.map .mid.none { fill: var(--muted); }  .map .mid.infra { fill: var(--blue); }
+.map .link-label { font: 600 11px var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+
+/* Nodes: a rounded tile with an icon, name below, address in mono. */
+.map .node { cursor: grab; outline: none; }
+.map .node .tile { fill: var(--panel-2); stroke: var(--border-strong); stroke-width: 1.5; transition: stroke-width .15s ease-out; }
+.map .node.up .tile { stroke: var(--green); filter: drop-shadow(0 0 6px var(--glow-green)); }
+.map .node.down .tile { stroke: var(--red); stroke-width: 2.5; fill: var(--down-panel); filter: drop-shadow(0 0 8px var(--glow-red)); }
+.map .node.pending .tile { stroke: var(--amber); }
+.map .node.infra .tile { stroke: var(--blue); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--blue) 45%, transparent)); }
+.map .node .glyph { fill: none; stroke: var(--text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.map .node.up .glyph { stroke: var(--green); }  .map .node.down .glyph { stroke: var(--red); }  .map .node.infra .glyph { stroke: var(--blue); }
+.map .node text { text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 5px; stroke-linejoin: round; }
+.map .node .name { font: 700 14px var(--sans); fill: var(--text); }
+.map .node .addr { font: 500 12px var(--mono); fill: var(--muted); }
+.map .node.hub .name { font-size: 16px; }
+.map .node:focus-visible .tile, .map .node.hot .tile { stroke-width: 3; }
+.map .node:focus-visible .ring { stroke: var(--blue); }
+.map .ring { fill: none; stroke: transparent; stroke-width: 2; }
+/* Hover or focus a node: its own links stay, the rest fade. */
+.map.focusing .link:not(.hot), .map.focusing .mid:not(.hot) { opacity: .18; }
+
+/* Details of the hovered or focused node, top-right over the canvas. */
+.map-info { position: absolute; top: 12px; right: 12px; width: min(300px, calc(100% - 24px)); padding: 12px 14px;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--panel); box-shadow: 0 8px 24px rgba(0,0,0,.28); font-size: 13px; }
+.map-info[hidden] { display: none; }
+.map-info h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+.map-info h3 .pill { margin-left: auto; }
+.map-info dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+.map-info dt { color: var(--muted); }
+.map-info dd { margin: 0; font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.map-hint { position: absolute; left: 12px; bottom: 10px; margin: 0; color: var(--muted); font-size: 12px; }
+
+.note { margin-top: 12px; padding: 10px 16px; border-radius: 8px; border: 1px solid; font-size: 14px; }
+.note.warn { border-color: color-mix(in srgb, var(--amber) 60%, var(--border)); color: var(--text); background: color-mix(in srgb, var(--amber) 8%, var(--panel)); }
+.note.warn b { color: var(--amber); }
+.note[hidden] { display: none; }
+
+.btn.ghost { background: var(--panel); color: var(--text); border-color: var(--border-strong); box-shadow: none; }
+.btn.ghost:hover { border-color: var(--blue); filter: none; }
+
+.ttab td:nth-child(3), .ttab td:nth-child(4) { font-family: var(--mono); font-size: 13px; }
+.ttab td:first-child code { color: var(--blue); }
+
+@media (max-width: 640px) {
+  .map { height: 60vh; }
+  .map-info { position: static; width: auto; margin: 0; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  .map-hint { display: none; }
+  .ttab tr { grid-template-columns: 1fr 1fr; }
+}

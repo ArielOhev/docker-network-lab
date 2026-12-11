@@ -15,6 +15,7 @@ from app.kuma import read_kuma
 from app.noc import NocReport, build_noc
 from app.pihole import PiholeSession, session_from_env
 from app.status import StatusReport, build_status
+from app.topology import TopologyReport, build_topology
 
 # SITE_DIR is the static frontend (pages, CSS, JS, fonts), copied into the
 # image next to the app package.
@@ -81,6 +82,17 @@ async def noc(request: Request) -> NocReport:
     named in `errors`.
     """
     return await build_noc(_http(request), _pihole(request))
+
+
+@app.get("/api/topology")
+async def topology(request: Request) -> TopologyReport:
+    """Return Docker networks with their containers (IP, MAC, Kuma state),
+    the host and its uplink, from the host's topology.json.
+
+    Always answers 200: a missing or old file is reported in `errors` and
+    `stale`, so the page can warn instead of breaking.
+    """
+    return await build_topology(_http(request))
 
 
 # Mounted last on purpose: a mount on "/" matches every path, so routes

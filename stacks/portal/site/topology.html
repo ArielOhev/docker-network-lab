@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>docker-lab NOC · Topology</title>
+  <script>
+    // Dark is the default. A saved "light" choice is applied before the page
+    // is drawn, so it never flashes.
+    try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="app" href="/">
+      <span class="app-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="2"/><circle cx="4.5" cy="15" r="2"/><circle cx="15.5" cy="15" r="2"/><path d="M9 6.3 5.5 13.2M11 6.3l3.5 6.9M6.5 15h7"/></svg>
+      </span>
+      docker-lab NOC
+    </a>
+    <nav class="nav" aria-label="Main">
+      <p class="nav-label">MONITORING</p>
+      <ul>
+        <li><a class="nav-item" href="/">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><path d="M2 10h3l2.5-6 3.5 12 2.5-6H18"/></svg></span>Status</a></li>
+        <li><a class="nav-item" href="/noc.html">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><path d="M3 14a7 7 0 1 1 14 0"/><path d="m10 14 3.5-5"/></svg></span>NOC</a></li>
+        <li><a class="nav-item" href="/topology.html" aria-current="page">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><circle cx="4.5" cy="5" r="2"/><circle cx="15.5" cy="5" r="2"/><circle cx="10" cy="15" r="2"/><path d="M6.5 5h7M5.6 6.8l3.3 6.4M14.4 6.8l-3.3 6.4"/></svg></span>Topology</a></li>
+      </ul>
+    </nav>
+    <div class="side-foot">
+      <div class="host-card"><b>docker-lab</b><span class="mono">192.168.1.20</span> <span>· Ubuntu VM</span></div>
+      <fieldset class="theme" id="theme">
+        <legend class="sr-only">Colour theme</legend>
+        <label><input type="radio" name="theme" value="dark">Dark</label>
+        <label><input type="radio" name="theme" value="light">Light</label>
+      </fieldset>
+    </div>
+  </aside>
+
+  <main class="content">
+    <header class="page-head">
+      <div>
+        <h1>Network Topology</h1>
+        <p>Docker networks on docker-lab and the containers on each, with their IP and MAC</p>
+      </div>
+      <div class="head-right">
+        <time class="clock" id="clock">--:--:--</time>
+        <span class="live" id="live">CONNECTING</span>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <button class="btn" id="refresh-now" type="button">
+        <svg class="icon" viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v3.8h-3.8"/></svg>Refresh now</button>
+      <button class="btn ghost" id="fit" type="button">
+        <svg class="icon" viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>Fit view</button>
+      <button class="btn ghost" id="reset" type="button">
+        <svg class="icon" viewBox="0 0 20 20"><path d="M3.5 10a6.5 6.5 0 1 0 2-4.7"/><path d="M3.5 3.5v3.8h3.8"/></svg>Reset layout</button>
+      <span class="sync" id="fresh">Not synced yet</span>
+      <div class="summary" id="counts"></div>
+    </div>
+    <div class="errors" id="errors" role="alert"></div>
+    <p class="note warn" id="stale" hidden></p>
+
+    <div class="legend" aria-label="Legend">
+      <span><i class="dot up"></i>Up (Kuma)</span>
+      <span><i class="dot down"></i>Down</span>
+      <span><i class="dot pending"></i>Pending</span>
+      <span><i class="dot"></i>Not monitored</span>
+      <span><i class="swatch rx"></i>Network / uplink</span>
+      <span class="hint">Drag a node · drag empty space to pan · scroll to zoom · Tab + arrow keys</span>
+    </div>
+
+    <div class="map-card">
+      <svg class="map" id="map" role="group" aria-label="Topology map: router, docker-lab, Docker networks and containers">
+        <defs>
+          <!-- Icons: one stroke weight, drawn in a 24 x 24 box centred on 0,0. -->
+          <symbol id="i-router" viewBox="-12 -12 24 24"><rect x="-9" y="-1" width="18" height="7" rx="2"/><path d="M-5 2.5h.01M-2 2.5h.01M-5-4a7 7 0 0 1 10 0M-2.5-6.5a3.5 3.5 0 0 1 5 0" transform="translate(0 -1)"/></symbol>
+          <symbol id="i-host" viewBox="-12 -12 24 24"><rect x="-8" y="-9" width="16" height="7" rx="1.5"/><rect x="-8" y="2" width="16" height="7" rx="1.5"/><path d="M-5-5.5h.01M-5 5.5h.01M1-5.5h4M1 5.5h4"/></symbol>
+          <symbol id="i-switch" viewBox="-12 -12 24 24"><rect x="-9" y="-5" width="18" height="10" rx="2"/><path d="M-6 0h.01M-3 0h.01M0 0h.01M3 0h.01M6 0h.01M-6-8v3M6-8v3M0 5v3"/></symbol>
+          <symbol id="i-box" viewBox="-12 -12 24 24"><path d="M0-8 7-4v8L0 8l-7-4v-8zM-7-4 0 0l7-4M0 0v8"/></symbol>
+        </defs>
+        <g id="viewport"><g id="links"></g><g id="nodes"></g></g>
+      </svg>
+      <aside class="map-info" id="info" hidden aria-live="polite"></aside>
+      <p class="map-hint">Hover or focus a node for its IP and MAC.</p>
+    </div>
+
+    <div class="section-head"><h2>Not on the map</h2><span>lab services with no network attachment</span></div>
+    <div id="missing"></div>
+
+    <div class="section-head"><h2>Networks and containers</h2><span id="table-sub">the same data as a table</span></div>
+    <div id="table"></div>
+
+    <footer>
+      <p>From <code>docker network inspect</code>, exported on the host every minute by <code>portal-topology.timer</code> (the portal has no Docker socket), with states from Uptime Kuma and the <code>ens33</code> link state from Prometheus, through <code>/api/topology</code>. Refreshed every 60 s.</p>
+      <p>Served by the portal backend (FastAPI) from a custom multi-stage image.</p>
+    </footer>
+  </main>
+
+<script src="common.js"></script>
+<script>
+  // The page draws what GET /api/topology returns: an SVG node-and-link map,
+  // laid out by our own code (no graph library).
+  const API = "/api/topology";
+  const SVGNS = "http://www.w3.org/2000/svg";
+  const SOURCES = { topology: "Topology file", kuma: "Uptime Kuma", prometheus: "Prometheus", portal: "Portal API" };
+  // Backend state -> [CSS class, label]. A word always goes with the colour.
+  const LABEL = { up: ["up", "UP"], down: ["down", "DOWN"], pending: ["pending", "PENDING"], maintenance: ["pending", "MAINTENANCE"],
+                  unknown: ["none", "UNKNOWN"], no_data: ["none", "NO DATA"], not_checked: ["none", "NOT CHECKED"] };
+  const stateOf = (state, monitored = true) => monitored ? (LABEL[state] || LABEL.unknown) : ["none", "NOT MONITORED"];
+
+  let data = null;            // last good answer
+  let lastGood = null;
+  let model = { nodes: {}, links: [] };
+  const moved = {};           // positions the user dragged, kept across refreshes
+  let view = null;            // current viewBox {x, y, w, h}
+  let fitted = false;
+
+  // ---------- layout: router, host, a row of network hubs, containers under each ----------
+  // Grid under each hub: COL apart, and every other column ZIG lower ("zig-zag").
+  // ZIG is taller than a node with its two label lines (about 77 px), so
+  // neighbours' long names sit at different heights and never collide.
+  const COL = 108, ROW = 170, ZIG = 84, HUB_Y = 0, LABEL_W = 190;
+  function layout(d) {
+    const nodes = {}, links = [];
+    const add = n => (nodes[n.id] = n);
+    // Which networks each container is on, with its IP and MAC there.
+    const homes = {};
+    for (const net of d.networks) for (const c of net.containers) (homes[c.name] ??= { c, nets: [] }).nets.push({ net: net.name, ip: c.ipv4, mac: c.mac });
+
+    // Column width of each hub: enough for its own (single-homed) containers.
+    let x = 0;
+    const hubX = {};
+    d.networks.forEach((net, i) => {
+      const own = net.containers.filter(c => homes[c.name].nets.length === 1);
+      const cols = Math.max(1, Math.min(4, Math.ceil(own.length / 2)));
+      const width = Math.max(200, (cols - 1) * COL + LABEL_W);   // grid plus one label's width
+      if (i) x += 40;
+      hubX[net.name] = x + width / 2;
+      x += width;
+      const sub = net.driver === "macvlan" || net.driver === "ipvlan" ? `${net.driver} on ${net.parent ?? "?"}`
+                : net.driver === "host" ? "host · shares the host's stack" : `${net.driver}${net.bridge ? " · " + net.bridge : ""}`;
+      add({ id: "net:" + net.name, kind: "hub", icon: "i-switch", x: hubX[net.name], y: HUB_Y, size: 52, cls: "infra",
+            name: net.name, addr: net.subnet ?? sub, net });
+      own.forEach((c, k) => {
+        const col = k % cols, row = Math.floor(k / cols);
+        add(containerNode(c, homes[c.name].nets, hubX[net.name] + (col - (cols - 1) / 2) * COL, HUB_Y + 110 + row * ROW + (col % 2) * ZIG));
+      });
+    });
+    // Multi-homed containers (Pi-hole: lan + lab) sit between their hubs, on the hub row.
+    for (const { c, nets } of Object.values(homes)) {
+      if (nets.length < 2) continue;
+      const xs = nets.map(n => hubX[n.net]);
+      add(containerNode(c, nets, xs.reduce((a, b) => a + b, 0) / xs.length, HUB_Y + 30));
+    }
+    const mid = x / 2;
+    add({ id: "host", kind: "host", icon: "i-host", x: mid, y: HUB_Y - 130, size: 48, cls: d.host.uplink === "up" ? "up" : d.host.uplink === "down" ? "down" : "",
+          name: d.host.name, addr: `${d.host.ip} · ${d.host.nic}`, host: d.host });
+    add({ id: "router", kind: "router", icon: "i-router", x: mid, y: HUB_Y - 260, size: 44, cls: "",
+          name: "Router", addr: d.router_ip });
+
+    // Links: host -> router (uplink state), network -> host, container -> each network.
+    const up = LABEL[d.host.uplink] ? LABEL[d.host.uplink][0] : "none";
+    links.push({ a: "host", b: "router", cls: up, label: d.host.nic });
+    for (const net of d.networks)
+      links.push({ a: "net:" + net.name, b: "host", cls: "infra",
+                   label: net.driver === "macvlan" || net.driver === "ipvlan" ? `parent ${net.parent}` : net.driver === "host" ? "host netns" : net.bridge || "bridge" });
+    for (const { c, nets } of Object.values(homes)) for (const n of nets)
+      links.push({ a: "c:" + c.name, b: "net:" + n.net, cls: stateOf(c.state, !!c.service)[0] });
+    return { nodes, links };
+  }
+  function containerNode(c, nets, x, y) {
+    const [cls, word] = stateOf(c.state, !!c.service);
+    return { id: "c:" + c.name, kind: "container", icon: "i-box", x, y, size: 40, cls, word, name: c.name,
+             addr: nets.map(n => n.ip).filter(Boolean).join(" · ") || "host netns", c, nets };
+  }
+
+  // ---------- drawing ----------
+  const el = (tag, attrs = {}) => { const e = document.createElementNS(SVGNS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
+  const pos = n => moved[n.id] ?? n;
+
+  function drawLinks() {
+    const g = $("links");
+    g.replaceChildren();
+    for (const l of model.links) {
+      const a = pos(model.nodes[l.a]), b = pos(model.nodes[l.b]);
+      if (!a || !b) continue;
+      const hot = l.a === focusId || l.b === focusId ? " hot" : "";
+      g.append(el("line", { class: `link ${l.cls}${hot}`, x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      g.append(el("circle", { class: `mid ${l.cls}${hot}`, cx: mx, cy: my, r: 3.2 }));
+      if (l.label) { const t = el("text", { class: "link-label", x: mx + 8, y: my - 6 }); t.textContent = l.label; g.append(t); }
+    }
+  }
+
+  function drawNodes() {
+    const g = $("nodes");
+    g.replaceChildren();
+    for (const n of Object.values(model.nodes)) {
+      const p = pos(n), s = n.size;
+      const node = el("g", { class: `node ${n.kind === "hub" ? "hub " : ""}${n.cls}`, transform: `translate(${p.x} ${p.y})`, tabindex: "0", role: "button",
+                             "aria-label": `${n.name}, ${n.addr}${n.word ? ", " + n.word : ""}. Arrow keys move it.` });
+      node.dataset.id = n.id;
+      node.append(el("rect", { class: "ring", x: -s / 2 - 5, y: -s / 2 - 5, width: s + 10, height: s + 10, rx: 14 }));
+      node.append(el("rect", { class: "tile", x: -s / 2, y: -s / 2, width: s, height: s, rx: 11 }));
+      node.append(el("use", { class: "glyph", href: "#" + n.icon, x: -12, y: -12, width: 24, height: 24 }));
+      const name = el("text", { class: "name", y: s / 2 + 18 }); name.textContent = n.name; node.append(name);
+      const addr = el("text", { class: "addr", y: s / 2 + 33 }); addr.textContent = n.addr; node.append(addr);
+      g.append(node);
+    }
+  }
+
+  // ---------- details card (hover or focus) ----------
+  let focusId = null;
+  function showInfo(id) {
+    focusId = id;
+    $("map").classList.toggle("focusing", !!id);
+    for (const g of $("nodes").children) g.classList.toggle("hot", g.dataset.id === id);
+    drawLinks();
+    const n = id && model.nodes[id];
+    if (!n) { $("info").hidden = true; return; }
+    const row = (k, v) => v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "";
+    let pill = "", body = "";
+    if (n.kind === "container") {
+      pill = `<span class="pill ${n.cls}">${n.word}</span>`;
+      body = row("Service", n.c.service || "not monitored by Kuma") +
+             n.nets.map(h => row(h.net, [h.ip || "shares the host's IP", h.mac && `MAC ${h.mac}`].filter(Boolean).join(" · "))).join("");
+    } else if (n.kind === "hub") {
+      const t = n.net;
+      body = row("Driver", t.driver) + row("Subnet", t.subnet) + row("Gateway", t.gateway) + row("IP range", t.ip_range) +
+             row("Parent NIC", t.parent) + row("Linux bridge", t.bridge) + row("Containers", String(t.containers.length));
+    } else if (n.kind === "host") {
+      const [cls, word] = LABEL[n.host.uplink] || LABEL.unknown;
+      pill = `<span class="pill ${cls}">${n.host.nic} ${word}</span>`;
+      body = row("IP", n.host.ip) + row("Uplink", `${n.host.nic} (node_network_up)`);
+    } else {
+      body = row("IP", n.addr) + row("Role", "LAN gateway") + row("State", "not monitored");
+    }
+    $("info").innerHTML = `<h3>${esc(n.name)}${pill}</h3><dl>${body}</dl>`;
+    $("info").hidden = false;
+  }
+
+  // ---------- view: fit, pan, zoom ----------
+  function applyView() { $("map").setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`); }
+  function fit() {
+    const ps = Object.values(model.nodes).map(pos);
+    if (!ps.length) return;
+    const xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+    const pad = 60;
+    view = { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + pad * 2, h: Math.max(...ys) - Math.min(...ys) + pad * 2 + 30 };
+    applyView();
+  }
+  const toSvg = (evt) => { const pt = new DOMPoint(evt.clientX, evt.clientY).matrixTransform($("map").getScreenCTM().inverse()); return { x: pt.x, y: pt.y }; };
+
+  let drag = null;   // { id, dx, dy } while a node moves, { pan: true, x, y } while panning
+  $("map").addEventListener("pointerdown", e => {
+    const g = e.target.closest(".node");
+    if (g) {
+      const p = toSvg(e), n = pos(model.nodes[g.dataset.id]);
+      drag = { id: g.dataset.id, dx: p.x - n.x, dy: p.y - n.y, g };
+    } else {
+      drag = { pan: true, start: toSvg(e) };
+      $("map").classList.add("panning");
+    }
+    $("map").setPointerCapture(e.pointerId);
+  });
+  $("map").addEventListener("pointermove", e => {
+    if (!drag) return;
+    const p = toSvg(e);
+    if (drag.pan) { view.x -= p.x - drag.start.x; view.y -= p.y - drag.start.y; applyView(); return; }
+    moveNode(drag.id, p.x - drag.dx, p.y - drag.dy, drag.g);
+  });
+  const endDrag = () => { drag = null; $("map").classList.remove("panning"); };
+  $("map").addEventListener("pointerup", endDrag);
+  $("map").addEventListener("pointercancel", endDrag);
+  $("map").addEventListener("wheel", e => {
+    e.preventDefault();
+    const p = toSvg(e), k = e.deltaY > 0 ? 1.12 : 1 / 1.12;
+    view = { x: p.x - (p.x - view.x) * k, y: p.y - (p.y - view.y) * k, w: view.w * k, h: view.h * k };
+    applyView();
+  }, { passive: false });
+
+  function moveNode(id, x, y, g) {
+    moved[id] = { x, y };
+    (g || [...$("nodes").children].find(n => n.dataset.id === id)).setAttribute("transform", `translate(${x} ${y})`);
+    drawLinks();
+  }
+  // Hover and keyboard focus both show the details card.
+  $("nodes").addEventListener("pointerover", e => { const g = e.target.closest(".node"); if (g && !drag) showInfo(g.dataset.id); });
+  $("nodes").addEventListener("focusin", e => showInfo(e.target.dataset.id));
+  $("map").addEventListener("pointerleave", () => { if (!drag && document.activeElement?.closest?.(".node") == null) showInfo(null); });
+  $("nodes").addEventListener("keydown", e => {
+    const step = e.shiftKey ? 40 : 10, d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const id = e.target.dataset.id, p = pos(model.nodes[id]);
+    moveNode(id, p.x + d[0], p.y + d[1], e.target);
+  });
+  $("fit").addEventListener("click", fit);
+  $("reset").addEventListener("click", () => { for (const k in moved) delete moved[k]; drawNodes(); drawLinks(); fit(); });
+
+  // ---------- around the map: counts, notes, table ----------
+  function renderSide(d, apiFailed, apiError) {
+    const now = hhmmss(new Date());
+    const errors = [...(d ? d.errors : []), ...(apiFailed ? [{ source: "portal", message: `${API} did not answer (${apiError})` }] : [])];
+    const stale = d && d.stale;
+    const pill = apiFailed ? ["stale", "OFFLINE"] : errors.length || stale ? ["partial", "PARTIAL"] : ["on", "LIVE"];
+    $("live").className = `live ${pill[0]}`;
+    $("live").textContent = pill[1];
+    const age = d && d.age_s != null ? ` · map data <span class="mono">${Math.round(d.age_s)} s</span> old` : "";
+    $("fresh").innerHTML = lastGood
+      ? `Last sync <span class="mono">${lastGood}</span>${age}${apiFailed ? ` · <span class="failed">failed <span class="mono">${now}</span></span>` : ""}`
+      : `<span class="failed">Sync failed <span class="mono">${now}</span>, no good read yet</span>`;
+    $("errors").innerHTML = errors.map(e => `<p><b>${esc(SOURCES[e.source] || e.source)}</b>${esc(e.message)}</p>`).join("");
+    $("stale").hidden = !stale;
+    if (stale) $("stale").innerHTML = `<b>Map data is ${Math.round(d.age_s / 60)} min old.</b> The host exports it every minute: check <code>systemctl status portal-topology.timer</code> on docker-lab.`;
+
+    if (!d) { $("counts").textContent = ""; $("missing").innerHTML = `<p class="empty-note">No data: the portal API did not answer.</p>`; $("table").innerHTML = ""; return; }
+    const containers = new Set(d.networks.flatMap(n => n.containers.map(c => c.name)));
+    const down = d.networks.flatMap(n => n.containers).filter(c => c.state === "down" && c.service);
+    $("counts").innerHTML = `<span class="sum"><b>${d.networks.length}</b>networks</span><span class="sum"><b>${containers.size}</b>containers</span>` +
+      `<span class="sum${new Set(down.map(c => c.name)).size ? "" : " zero"}"><i class="dot down"></i><b>${new Set(down.map(c => c.name)).size}</b>down</span>`;
+
+    $("missing").innerHTML = d.missing.length
+      ? `<section class="verdict down"><div class="verdict-head"><h2>${d.missing.length} ${d.missing.length === 1 ? "service is" : "services are"} on no network</h2>
+         <span class="counts">a stopped container leaves all its networks</span></div><ol class="notams down-list">${d.missing.map(m => {
+          const [cls, word] = stateOf(m.state);
+          return `<li><span class="src"><i class="dot ${cls}"></i>SERVICE</span><span class="n-name">${esc(m.name)}</span><span><span class="pill ${cls}">${word}</span></span><span class="n-addr">container ${esc(m.container)} not attached</span></li>`;
+        }).join("")}</ol></section>`
+      : `<p class="empty-note">${d.written_at ? "Every lab service's container is on a network." : "Unknown until the topology file can be read."}</p>`;
+
+    const rows = d.networks.flatMap(n => n.containers.map(c => {
+      const [cls, word] = stateOf(c.state, !!c.service);
+      return `<tr><td><code>${esc(n.name)}</code></td><td>${esc(c.name)}</td><td>${esc(c.ipv4 || "host's IP")}</td><td>${esc(c.mac || "—")}</td><td><span class="pill ${cls}">${word}</span></td></tr>`;
+    })).join("");
+    $("table-sub").textContent = `${d.networks.length} networks · one row per attachment`;
+    $("table").innerHTML = rows ? `<div class="table-card"><table class="ttab"><thead><tr><th>Network</th><th>Container</th><th>IPv4</th><th>MAC</th><th>State</th></tr></thead><tbody>${rows}</tbody></table></div>`
+                                : `<p class="empty-note">No networks to show.</p>`;
+  }
+
+  function render(d, apiFailed = false, apiError = "") {
+    renderSide(d, apiFailed, apiError);
+    if (!d) return;
+    model = layout(d);
+    for (const id in moved) if (!model.nodes[id]) delete moved[id];   // forget nodes that left
+    drawNodes();
+    drawLinks();
+    if (!fitted) { fit(); fitted = true; }
+    if (focusId && model.nodes[focusId]) showInfo(focusId); else showInfo(null);
+  }
+
+  async function refresh() {
+    try {
+      data = await getJson(API);
+      lastGood = hhmmss(new Date());
+      render(data);
+    } catch (e) {
+      render(data, true, e.message);   // keep the last map, flagged OFFLINE
+    }
+  }
+
+  startRefresh(refresh, 60000);
+</script>
+</body>
+</html>
