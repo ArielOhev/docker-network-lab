@@ -1,0 +1,76 @@
+# Monitoring: Prometheus (collects), Grafana (shows), cAdvisor + node-exporter (export)
+# Run from this folder: docker compose up -d
+name: monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./secrets:/etc/prometheus/secrets:ro      # git-ignored (Kuma API key)
+      - prometheus-data:/prometheus
+    networks:
+      - lab
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in stacks/monitoring/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      # Data source defined as code, not clicked in the UI
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - lab
+
+  cadvisor:
+    # Container metrics exporter (moved from gcr.io to ghcr.io in v0.53)
+    image: ghcr.io/google/cadvisor:0.61.1
+    container_name: cadvisor
+    restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    networks:
+      - lab
+
+  node-exporter:
+    # Host metrics exporter. Runs in the host network namespace so it sees the
+    # VM's real NICs (ens33), not a container eth0. Listens on host port 9100;
+    # ufw only allows it from br-lab (Prometheus).
+    image: prom/node-exporter:v1.13.1
+    container_name: node-exporter
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  lab:
+    external: true

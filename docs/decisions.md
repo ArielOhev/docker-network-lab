@@ -48,3 +48,17 @@ to change the PC's network settings for a lab. Pi-hole is tested with an
 explicit server (`nslookup <name> 192.168.1.53`) and services are opened by
 IP:port. A clean option for later is split DNS: a Windows NRPT rule that sends
 only `.lab.home.arpa` to Pi-hole.
+
+## Monitoring layout
+Prometheus, Grafana and cAdvisor sit on the `lab` bridge and reach each other
+by container name. Host-level targets (node-exporter on 9100, Docker daemon
+metrics on 9323, NetBox on 8000) are scraped at `172.30.0.1`, the host's own
+address on `br-lab`. ufw allows 9100 and 9323 only `in on br-lab`, so the LAN
+cannot read them. node-exporter uses the host network namespace so it reports
+the VM's real interfaces. Grafana's data source is provisioned from a file.
+
+## Docker socket in Uptime Kuma
+Kuma mounts `/var/run/docker.sock` read-only to check containers. `:ro` only
+stops writes to the socket file; the Docker API behind it is still
+root-equivalent. Acceptable for a lab; the production fix is a socket proxy
+that only allows read-only API calls (Roadmap).

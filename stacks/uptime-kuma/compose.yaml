@@ -1,0 +1,25 @@
+# Uptime Kuma - up/down monitoring with alerts
+# Run from this folder: docker compose up -d
+name: uptime-kuma
+
+services:
+  uptime-kuma:
+    image: louislam/uptime-kuma:2.5.13
+    container_name: uptime-kuma
+    restart: unless-stopped
+    ports:
+      - "3001:3001"            # web UI
+    volumes:
+      - uptime-kuma-data:/app/data
+      # Read-only mount of the Docker socket so Kuma can check container state.
+      # Note: even read-only, the Docker API is root-equivalent (see decisions.md).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - lab                    # reaches Pi-hole at 172.30.0.53 and Prometheus by name
+
+volumes:
+  uptime-kuma-data:
+
+networks:
+  lab:
+    external: true

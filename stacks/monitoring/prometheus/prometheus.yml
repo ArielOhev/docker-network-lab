@@ -1,0 +1,33 @@
+# Prometheus scrape config. 172.30.0.1 = the Docker host's own IP on the lab bridge (br-lab).
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus          # Prometheus monitors itself
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: cadvisor            # per-container CPU / memory / network
+    static_configs:
+      - targets: ["cadvisor:8080"]
+
+  - job_name: node                # the VM: CPU, RAM, disk, ens33 traffic
+    static_configs:
+      - targets: ["172.30.0.1:9100"]
+
+  - job_name: docker              # Docker daemon (metrics-addr in daemon.json)
+    static_configs:
+      - targets: ["172.30.0.1:9323"]
+
+  - job_name: netbox              # NetBox app metrics (METRICS_ENABLED=true)
+    static_configs:
+      - targets: ["172.30.0.1:8000"]
+
+  # Enabled in step 4.4, after creating an API key in Uptime Kuma and saving
+  # it to stacks/monitoring/secrets/kuma_api_key
+  # - job_name: uptime-kuma
+  #   basic_auth:
+  #     username: kuma
+  #     password_file: /etc/prometheus/secrets/kuma_api_key
+  #   static_configs:
+  #     - targets: ["uptime-kuma:3001"]
