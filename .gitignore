@@ -1,0 +1,17 @@
+# Secrets - never commit
+.env
+*.env
+!*.env.example
+!.env.example
+stacks/monitoring/secrets/
+
+# Upstream clones and runtime data
+stacks/netbox/upstream/
+**/data/
+**/etc-pihole/
+**/etc-dnsmasq.d/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp

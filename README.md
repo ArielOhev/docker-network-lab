@@ -1,0 +1,73 @@
+# docker-network-lab
+
+A small **network services lab running on Docker**: DNS, IPAM/DCIM, monitoring
+and a WireGuard VPN on a single Ubuntu server, defined as code so it can be
+rebuilt from this repo.
+
+> 🚧 **Work in progress.** Built step by step. See the progress table below and
+> the full log in [docs/build-log.md](docs/build-log.md).
+
+## Progress
+
+| # | Slice | Status |
+|---|---|---|
+| 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | 🟡 In progress (1.1–1.5 done, 1.6 Docker install next) |
+| 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ⚪ Not started |
+| 3 | NetBox (netbox-docker) documenting the lab | ⚪ Not started |
+| 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |
+| 5 | VPN: WG-Easy (WireGuard), LAN-only | ⚪ Not started |
+| 6 | README, screenshots, publish | ⚪ Not started |
+
+## Architecture (target)
+
+```
+                 Home LAN  192.168.1.0/24
+                         │
+       ┌─────────────────┴──────────────────────┐
+       │ Ubuntu 26.04 VM (VMware, bridged)      │
+       │ docker-lab  192.168.1.20               │
+       │                                        │
+       │  network "lan"  (macvlan)              │
+       │   └─ pihole        192.168.1.53        │
+       │                                        │
+       │  network "lab"  (bridge 172.30.0.0/24) │
+       │   ├─ pihole        172.30.0.53         │
+       │   ├─ prometheus, grafana, cadvisor,    │
+       │   │  uptime-kuma                       │
+       │   └─ wg-easy  (UDP 51820)              │
+       │                                        │
+       │  node-exporter (host network)          │
+       │  netbox + postgres + valkey  (:8000)   │
+       └────────────────────────────────────────┘
+```
+
+## Stack
+
+| Area | Tools |
+|---|---|
+| Host | Ubuntu Server 26.04 LTS, VMware Workstation, netplan, ufw |
+| Containers | Docker Engine, Docker Compose |
+| Networking | macvlan / ipvlan, bridge networks, WireGuard |
+| DNS | Pi-hole v6 |
+| Source of truth | NetBox |
+| Monitoring | Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma |
+
+## Repository layout
+
+```
+docs/      spec, plan, build log, design decisions, screenshots
+host/      host configuration (netplan, Docker daemon.json, setup notes)
+stacks/    one folder per Docker Compose stack (added slice by slice)
+```
+
+## Roadmap
+
+- DHCP from Pi-hole on an isolated VMware LAN segment
+- Ansible: install Docker with a playbook, later NetBox as inventory
+- Traefik reverse proxy with HTTPS
+- GitHub Actions to validate compose files
+- Remote VPN access (port forward + DDNS)
+
+## Docs
+
+- [Spec](docs/spec.md) · [Plan](docs/plan.md) · [Build log](docs/build-log.md) · [Host setup](host/setup.md) · [Decisions](docs/decisions.md)

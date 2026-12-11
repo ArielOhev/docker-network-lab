@@ -1,0 +1,44 @@
+# Build log: docker-network-lab
+
+What was actually done, in order. Source for `host/setup.md` and the README.
+
+## Slice 1: Docker host
+
+### 1.1 VM (2026-12-11)
+- VMware Workstation, VM `Docker-Lab`, "install OS later" (no Easy Install).
+- 2 vCPU, 8 GB RAM, 40 GB single-file disk.
+- Network adapter Bridged, "Replicate physical network connection state".
+- Virtual Network Editor: VMnet0 bridged explicitly to the wired Ethernet NIC (not Automatic).
+
+### 1.2 Ubuntu install
+- Ubuntu Server 26.04.1 LTS (kernel 7.0), hostname `docker-lab`, user `arieloh`.
+- Got DHCP address 192.168.1.213 on `ens33` → proves bridged networking works.
+- Storage: LVM. Gotcha: installer gives `ubuntu-lv` only ~19 GB of 38 GB; edited to max.
+- OpenSSH server installed. No featured snaps (no snap Docker).
+
+### 1.3 SSH and updates
+- From Windows PowerShell: `ssh arieloh@<ip>`.
+- `sudo apt update && sudo apt upgrade -y`; kernel already current, no reboot needed.
+
+### 1.4 Static IP
+- Router DHCP pool: 192.168.1.100–249 → static IPs chosen below .100. Router not changed.
+- HOST_IP `192.168.1.20`, reserved PIHOLE_IP `192.168.1.53`. Both pinged free first.
+- `/etc/netplan/00-installer-config.yaml` (backup kept in ~):
+  ```yaml
+  network:
+    version: 2
+    ethernets:
+      ens33:
+        dhcp4: false
+        addresses: [192.168.1.20/24]
+        routes:
+          - to: default
+            via: 192.168.1.1
+        nameservers:
+          addresses: [192.168.1.1, 1.1.1.1]
+  ```
+- `chmod 600`, `netplan generate`, `netplan apply`, reconnected on new IP. Verified with `ip -br a`, `ip route`, `ping google.com`.
+
+### 1.5 Hardening
+- `/etc/fstab`: `tmpfs /dev/shm tmpfs defaults,noexec,nosuid,nodev 0 0`, remounted, verified with `mount | grep /dev/shm`.
+- ufw: `allow OpenSSH` before `enable`; `ufw status verbose` shows active, 22/tcp allowed.
