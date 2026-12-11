@@ -16,8 +16,11 @@ rebuilt from this repo.
 | 3 | NetBox (netbox-docker) documenting the lab | ⚪ Not started |
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ⚪ Not started |
-| 6 | Lab portal: status page in a custom Docker image (Dockerfile) | ⚪ Not started |
-| 7 | README, screenshots, publish | ⚪ Not started |
+| 6 | NetAlertX: network device discovery (ARP on macvlan) | ⚪ Not started |
+| 7 | Home services: Heimdall dashboard, Nextcloud + MariaDB | ⚪ Not started |
+| 8 | Traefik reverse proxy (HTTPS) + Vaultwarden | ⚪ Not started |
+| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | ⚪ Not started |
+| 10 | README, screenshots, publish | ⚪ Not started |
 
 ## Architecture (target)
 
@@ -71,7 +74,6 @@ stacks/    one folder per Docker Compose stack (added slice by slice)
 
 - DHCP from Pi-hole on an isolated VMware LAN segment
 - Ansible: install Docker with a playbook, later NetBox as inventory
-- Traefik reverse proxy with HTTPS
 - GitHub Actions to validate compose files
 - Remote VPN access (port forward + DDNS)
 
