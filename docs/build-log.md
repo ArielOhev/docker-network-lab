@@ -136,3 +136,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Enabled the `uptime-kuma` job (basic auth, API key as password), `docker compose restart prometheus` (config is read at start). All 6 targets UP.
 
 **Slice 4 done.**
+
+## Slice 5: VPN (WG-Easy, LAN only)
+
+### 5.1–5.2 WG-Easy up and configured
+- `stacks/vpn`: `ghcr.io/wg-easy/wg-easy:15.5.0` on `lab`, ports 51820/udp (tunnel) and 51821/tcp (UI), `NET_ADMIN` + `SYS_MODULE`, `ip_forward=1`, `INSECURE=true` (HTTP UI on the LAN), `DISABLE_IPV6=true`. No `.env`: the admin user is created in the setup wizard.
+- Wizard: admin account, new setup, host `192.168.1.20`, port `51820`.
+- Admin Panel → Config: client DNS `172.30.0.53` (Pi-hole's bridge leg; the macvlan leg is not reachable from the host). Allowed IPs left at `0.0.0.0/0` (full tunnel).
