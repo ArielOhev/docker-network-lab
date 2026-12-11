@@ -127,3 +127,4 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Admin password set with `grafana cli admin reset-admin-password` (env var only applies on first start, when Grafana's DB is created); value kept in git-ignored `stacks/monitoring/.env`.
 - Prometheus data source came from provisioning (`grafana/provisioning/datasources/prometheus.yml`), no manual setup.
 - Imported dashboard 1860 (Node Exporter Full) via `/dashboard/import`: node `docker-lab`, instance 172.30.0.1:9100, 2 cores, 7 GiB RAM, 37 GiB root FS. Network panel shows ens33, docker0, br-lab, the NetBox project bridge and one veth per container.
+- Imported dashboard 14282 (Cadvisor exporter): per-container CPU, memory and network with real container names (pihole, grafana, netbox-netbox-1, ...), so cAdvisor 0.61.1 works with Docker 29. NetBox is the biggest consumer (~1.1 GiB RAM).
