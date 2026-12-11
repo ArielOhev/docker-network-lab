@@ -72,3 +72,9 @@ that only allows read-only API calls (Roadmap).
 ## Nextcloud and Vaultwarden dropped
 - **Choice:** keep Heimdall and Traefik from the course's extra services; drop Nextcloud and Vaultwarden.
 - **Why:** NetBox already shows an app with its database on a private network. Vaultwarden is one more app. Traefik (reverse proxy, TLS, name-based routing) is the part closest to a network / DC role, so the time goes there.
+
+## Portal v2: Status, NOC, Map
+- **Choice:** one FastAPI app with three tabs, multi-stage image, built on the VM from a written spec. v1 (static nginx image) is kept as the first step.
+- **Topology source:** a host script + systemd timer writes `topology.json`; the portal gets it read-only. The portal never gets the Docker socket (root-equivalent).
+- **Backend-for-frontend:** the browser only talks to the portal; the backend calls Kuma, Prometheus and Pi-hole. No CORS, and the Pi-hole app password stays server-side.
+- **Out of scope:** NetBox API sync (saved for the NetBox course).
