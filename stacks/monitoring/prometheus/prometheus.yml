@@ -23,11 +23,9 @@ scrape_configs:
     static_configs:
       - targets: ["172.30.0.1:8000"]
 
-  # Enabled in step 4.4, after creating an API key in Uptime Kuma and saving
-  # it to stacks/monitoring/secrets/kuma_api_key
-  # - job_name: uptime-kuma
-  #   basic_auth:
-  #     username: kuma
-  #     password_file: /etc/prometheus/secrets/kuma_api_key
-  #   static_configs:
-  #     - targets: ["uptime-kuma:3001"]
+  - job_name: uptime-kuma         # monitor status from Uptime Kuma (API key auth)
+    basic_auth:
+      username: kuma              # ignored by Kuma; the API key is the password
+      password_file: /etc/prometheus/secrets/kuma_api_key
+    static_configs:
+      - targets: ["uptime-kuma:3001"]
