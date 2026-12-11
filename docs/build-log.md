@@ -164,3 +164,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `docker exec netalertx arp-scan --interface=ens33 192.168.1.0/24`: 256 hosts in ~1.8 s, 6 replies (router + home devices). Several MACs are "locally administered" (phones using private/random Wi-Fi MACs).
 - Pi-hole's macvlan address 192.168.1.53 did not answer: the host can't reach its own macvlan children (expected).
 - `SCAN_SUBNETS = ['192.168.1.0/24 --interface=ens33']` set in Settings.
+
+### 6.3 First automatic scan
+- NetAlertX auto-filled `SCAN_SUBNETS` with three networks, including NetBox's internal `172.18.0.0/16` (65,536 addresses). That scan exceeded `ARPSCAN_RUN_TIMEOUT=300`, so the whole run was cancelled and no devices were saved. Fix: removed the /16, kept `192.168.1.0/24 --interface=ens33` and `172.30.0.0/24 --interface=br-lab`.
+- Next scan: 13 devices. Home LAN: router, PC, phones, the VM itself (`local_MAC`, VMware OUI 00:0c:29). `lab` bridge: Pi-hole 172.30.0.53, WG-Easy 172.30.0.6 and the other containers. Plus the public IP (INTRNT plugin).
+- Screenshot not committed: it shows home device names, MACs and the public IP.
+
+**Slice 6 done.**
