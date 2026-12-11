@@ -61,6 +61,12 @@ host/      host configuration (netplan, Docker daemon.json, setup notes)
 stacks/    one folder per Docker Compose stack (added slice by slice)
 ```
 
+## Screenshots
+
+**Pi-hole** answering local `lab.home.arpa` records and forwarding the rest upstream:
+
+![Pi-hole dashboard](docs/screenshots/pihole-dashboard.png)
+
 ## Roadmap
 
 - DHCP from Pi-hole on an isolated VMware LAN segment
