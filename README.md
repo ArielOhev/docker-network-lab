@@ -15,7 +15,7 @@ rebuilt from this repo.
 | 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ✅ Done (Pi-hole 2026.11.0 at 192.168.1.53 + 172.30.0.53) |
 | 3 | NetBox (netbox-docker) documenting the lab | ✅ Done (NetBox v4.7, lab documented: site, prefixes, DHCP range, VM, IPs) |
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ✅ Done: 6 Prometheus targets UP, Grafana node + container dashboards |
-| 5 | VPN: WG-Easy (WireGuard), LAN-only | 🟡 In progress (5.1–5.2 WG-Easy up) |
+| 5 | VPN: WG-Easy (WireGuard), LAN-only | ✅ Done: phone over WireGuard reaches lab services by name |
 | 6 | NetAlertX: network device discovery (ARP on macvlan) | ⚪ Not started |
 | 7 | Home services: Heimdall dashboard, Nextcloud + MariaDB | ⚪ Not started |
 | 8 | Traefik reverse proxy (HTTPS) + Vaultwarden | ⚪ Not started |

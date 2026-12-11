@@ -149,3 +149,6 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Phone on home Wi-Fi, tunnel on: handshake visible in WG-Easy.
 - From the phone, `http://netbox.lab.home.arpa:8000` and `http://grafana.lab.home.arpa:3000` open: names resolve through Pi-hole (client DNS 172.30.0.53 pushed by WG-Easy), something the PC can't do without changing its DNS.
 - WG-Easy's IP on `lab`: `172.30.0.6`. WG-Easy NATs clients, so Pi-hole sees queries from 172.30.0.6, not from the phone's 10.8.0.x.
+- VPN slice verified end to end; DNS by name works over the tunnel. Learned and documented: tunnel/encapsulation, key pairs, AllowedIPs (route + ACL), ip_forward/NET_ADMIN, NAT vs static route, full vs split tunnel.
+
+**Slice 5 done.**
