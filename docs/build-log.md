@@ -58,3 +58,8 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `git config --global` name `ArielOhev`, GitHub noreply email (keeps real email out of public commits).
 - `ssh-keygen -t ed25519`, public key added to GitHub as `docker-lab`; `ssh -T git@github.com` authenticated.
 - Repo cloned to `~/docker-network-lab` over SSH.
+
+### 1.9 .env
+- `cp .env.example .env` (values already match this network); `git status` clean proves `.env` is ignored.
+
+**Slice 1 done.**
