@@ -96,3 +96,7 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `./gen-env.sh` → random secrets in `stacks/netbox/.env`. `./nb.sh pull` cloned netbox-docker tag 5.1.2 (detached HEAD, expected) and pulled netbox v4.7-5.1.2, postgres:18-alpine, valkey:9.1-alpine.
 - `./nb.sh up -d`: postgres, redis, redis-cache healthy; **netbox marked unhealthy** after upstream's 90 s `start_period` because first start applies ~400 DB migrations; worker not started (`depends_on: service_healthy`).
 - Logs showed migrations finished and granian listening on 8080. Fix: rerun `up -d`; override now sets `healthcheck.start_period: 300s` for fresh installs.
+- Reran `./nb.sh up -d`: all 5 containers healthy (netbox, netbox-worker, postgres, redis, redis-cache). Only NetBox publishes a port (8000→8080); Postgres and Valkey are internal only.
+
+### 3.2 Admin user
+- No default superuser (`SKIP_SUPERUSER=true`, avoids a known default password). Created one with `./nb.sh exec netbox /opt/netbox/netbox/manage.py createsuperuser`; logged in at `http://192.168.1.20:8000`.

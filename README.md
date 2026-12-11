@@ -13,7 +13,7 @@ rebuilt from this repo.
 |---|---|---|
 | 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | ✅ Done (Ubuntu 26.04, Docker 29.10, Compose 5.8) |
 | 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ✅ Done (Pi-hole 2026.11.0 at 192.168.1.53 + 172.30.0.53) |
-| 3 | NetBox (netbox-docker) documenting the lab | 🟡 In progress (3.1 first start) |
+| 3 | NetBox (netbox-docker) documenting the lab | 🟡 In progress (3.1–3.2 running, admin user) |
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ⚪ Not started |
 | 6 | NetAlertX: network device discovery (ARP on macvlan) | ⚪ Not started |
