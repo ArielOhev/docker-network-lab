@@ -70,3 +70,8 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `ip link set ens33 promisc on`, temporary macvlan network `test-mv` on `ens33`, alpine container at `192.168.1.250`.
 - From the Windows PC: ping 192.168.1.250 → 4/4 replies, TTL 64, <1 ms. `arp -a` shows its own MAC `4e-68-58-58-0f-7d` (locally administered, not the VM's MAC).
 - Result: **macvlan works** on this network (wired NIC, VMware bridged). `LAN_DRIVER=macvlan`.
+
+### 2.2 Shared networks
+- Test container and network removed. `host/promisc-ens33.service` installed and enabled (promisc survives reboot).
+- `scripts/create-networks.sh` created `lan` (macvlan on ens33, ip-range 192.168.1.53/32) and `lab` (bridge 172.30.0.0/24, Linux interface `br-lab`).
+- `br-lab` shows DOWN until a container attaches (normal: a bridge with no ports up).
