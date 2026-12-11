@@ -143,3 +143,9 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `stacks/vpn`: `ghcr.io/wg-easy/wg-easy:15.5.0` on `lab`, ports 51820/udp (tunnel) and 51821/tcp (UI), `NET_ADMIN` + `SYS_MODULE`, `ip_forward=1`, `INSECURE=true` (HTTP UI on the LAN), `DISABLE_IPV6=true`. No `.env`: the admin user is created in the setup wizard.
 - Wizard: admin account, new setup, host `192.168.1.20`, port `51820`.
 - Admin Panel → Config: client DNS `172.30.0.53` (Pi-hole's bridge leg; the macvlan leg is not reachable from the host). Allowed IPs left at `0.0.0.0/0` (full tunnel).
+
+### 5.3–5.4 Phone client and tests
+- Client `phone` created in WG-Easy (key pair generated, tunnel IP from 10.8.0.0/24), imported into the WireGuard app by QR. QR not saved or screenshotted.
+- Phone on home Wi-Fi, tunnel on: handshake visible in WG-Easy.
+- From the phone, `http://netbox.lab.home.arpa:8000` and `http://grafana.lab.home.arpa:3000` open: names resolve through Pi-hole (client DNS 172.30.0.53 pushed by WG-Easy), something the PC can't do without changing its DNS.
+- WG-Easy's IP on `lab`: `172.30.0.6`. WG-Easy NATs clients, so Pi-hole sees queries from 172.30.0.6, not from the phone's 10.8.0.x.
