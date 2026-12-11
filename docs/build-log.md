@@ -192,4 +192,14 @@ What was actually done, in order. Source for `host/setup.md` and the README.
   - Fonts self-hosted (Overpass, Overpass Mono, `site/fonts/`), no CDN.
 - Checked against local fake Kuma servers (all up / two down / Kuma unreachable / pending) through an SSH tunnel; design approved by Ariel.
 - `docker compose up -d --build`: layers 1–2 (`FROM`, `COPY nginx.conf`) came from cache, only `COPY site/` was rebuilt, because Dockerfile lines go from least to most changing. Container recreated, healthy; page and fonts served on `:8080`.
-- **Still open in 9.1:** Uptime Kuma has no status page `lab` yet (`/api/status-page/lab` → 404 "Status Page Not Found"), so the live page shows the "status unknown" state. Next: add the HTTP monitors and create + publish status page `lab`, then the stop-Pi-hole test.
+- Kuma (Ariel): HTTP/DNS monitors for Pi-hole (DNS + Web), NetBox, Grafana, Prometheus, NetAlertX, WG-Easy, Heimdall, and status page `lab` (group "Services", 8 monitors), published. Before that, `/api/status-page/lab` answered 404 "Status Page Not Found" and the page showed its "status unknown" state.
+- NetAlertX runs with `network_mode: host`, so Kuma (on `lab`) reaches it at `172.30.0.1:20211` through `br-lab`: `sudo ufw allow in on br-lab to any port 20211 proto tcp`. Its monitor was DOWN until then and UP since 22:34.
+- **Still open in 9.1:** the `docker stop pihole` test (card and notice turn red within a minute).
+
+### 9.2 Portal v2 skeleton: FastAPI + multi-stage image (2026-12-11)
+- `stacks/portal` rewritten: `app/main.py` (FastAPI) serves `site/` as static files, `GET /api/health` → `{"ok": true}`, and proxies `GET /kuma/...` to `KUMA_URL` (3 s timeout, 502 + message if Kuma does not answer) so the v1 page works unchanged until 9.3. API docs at `/api/docs`. `nginx.conf` removed.
+- `requirements.txt` pinned: `fastapi==0.167.0`, `uvicorn==0.56.0`, `httpx==0.29.0`. Code checked with `ruff` and `mypy --strict` in a throwaway container.
+- `Dockerfile`, multi-stage, every line commented: stage `build` (`python:3.13.18-slim`) makes `/opt/venv` and installs the requirements; the runtime stage (same base) copies only the venv, then `app/` and `site/` (most-changing last), runs as system user `portal` (uid 10001), `EXPOSE 8000`, `HEALTHCHECK` with Python's `urllib` (slim has no curl/wget), `CMD uvicorn app.main:app`.
+- `compose.yaml`: image `docker-network-lab/portal:2.0`, `8080:8000`, `KUMA_URL=http://uptime-kuma:3001`, network `lab`.
+- Verified: container `healthy`; `curl :8080/api/health` → `{"ok":true}`; `docker run --rm --entrypoint id docker-network-lab/portal:2.0` → `uid=10001(portal) gid=999(portal)`; page, fonts and `/kuma/` proxy (live Kuma data) work on `:8080`.
+- `docker image ls`: `portal:1.0` 102 MB (28.9 MB content, nginx on Alpine) vs `portal:2.0` 221 MB (53.1 MB content, Python on Debian slim + venv). Multi-stage keeps install leftovers out of the final image; the bigger base is the price of Python.

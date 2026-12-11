@@ -1,25 +1,60 @@
-# Lab portal: our own image. A small static page served by nginx.
-# Build: docker compose build   (or: docker build -t docker-network-lab/portal:1.0 .)
+# Lab portal v2: FastAPI app in a multi-stage image.
+# Build and run: docker compose up -d --build   (image docker-network-lab/portal:2.0)
 
-# 1. Start from a small, pinned base image (Alpine Linux + nginx).
-FROM nginx:1.31.11-alpine
+# ---------- Stage 1 "build": make a virtual env with the Python packages ----------
 
-# 2. Metadata, visible with `docker inspect`.
-LABEL org.opencontainers.image.title="docker-network-lab portal" \
-      org.opencontainers.image.source="https://github.com/ArielOhev/docker-network-lab"
+# 1. Pinned base image: Python 3.13.18 on Debian slim. "AS build" names the
+#    stage so stage 2 can copy from it.
+FROM python:3.13.18-slim AS build
 
-# 3. Our nginx site config replaces the default one. It serves the page and
-#    proxies /kuma/ to Uptime Kuma, so the browser talks to one origin only.
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+# 2. A virtual env in /opt/venv: every package lands in one folder that
+#    stage 2 can copy as a whole.
+RUN python -m venv /opt/venv
 
-# 4. The website itself. Copied last: it changes most often, so only this
-#    layer is rebuilt when you edit the page.
-COPY site/ /usr/share/nginx/html/
+# 3. Only the requirements file first. The slow pip install below is then
+#    cached until requirements.txt itself changes.
+COPY requirements.txt .
 
-# 5. Documentation: the container listens on port 80.
-EXPOSE 80
+# 4. Install the pinned packages into the venv. --no-cache-dir keeps pip's
+#    download cache out of the layer.
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
 
-# 6. Docker marks the container unhealthy if nginx stops answering.
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1
+# ---------- Stage 2 "runtime": the image we ship ----------
 
-# The base image already sets the start command: nginx -g 'daemon off;'
+# 5. Start again from the same clean base. Nothing from stage 1 comes along
+#    unless we copy it.
+FROM python:3.13.18-slim
+
+# 6. No .pyc files (the app folder is read-only), log lines show up in
+#    `docker logs` at once, and the venv's programs come first on PATH.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
+
+# 7. A system user with no home and no login shell: the app never runs as root.
+RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin portal
+
+# 8. Take only the finished venv from stage 1.
+COPY --from=build /opt/venv /opt/venv
+
+# 9. The app's folder inside the image; the next paths are relative to it.
+WORKDIR /srv
+
+# 10. App code, then the website last because it changes most often. The files
+#     stay owned by root, so the app user can read them but not change them.
+COPY app/ app/
+COPY site/ site/
+
+# 11. Everything from here on, including the running app, uses the portal user.
+USER portal
+
+# 12. Documentation: uvicorn listens on port 8000 inside the container.
+EXPOSE 8000
+
+# 13. Docker marks the container unhealthy if /api/health stops answering.
+#     The slim image has no curl or wget, so Python's own urllib does the check.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+
+# 14. Start the app: uvicorn serves app/main.py's `app` on all interfaces.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
