@@ -11,7 +11,7 @@ rebuilt from this repo.
 
 | # | Slice | Status |
 |---|---|---|
-| 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | 🟡 In progress (1.1–1.6 done: VM, static IP, hardening, Docker 29.10. Next: Docker metrics, Git on the VM) |
+| 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | 🟡 In progress (1.1–1.6 done: VM, static IP, hardening, Docker 29.10. 1.7–1.8 Docker metrics, Git over SSH. Next: .env) |
 | 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ⚪ Not started |
 | 3 | NetBox (netbox-docker) documenting the lab | ⚪ Not started |
 | 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |

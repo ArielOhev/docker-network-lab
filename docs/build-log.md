@@ -48,3 +48,13 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Installed `docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`.
 - User added to `docker` group (note: equivalent to root on this host).
 - Verified: `hello-world` OK. Docker Engine 29.10.2 (API 1.57), containerd v2.4.3, runc 1.5.3, Docker Compose v5.8.1.
+
+### 1.7 Docker daemon metrics
+- `/etc/docker/daemon.json` = `{ "metrics-addr": "0.0.0.0:9323" }`, `systemctl restart docker`.
+- Verified `curl -s localhost:9323/metrics` returns Prometheus text format.
+- Port 9323 is reachable from the host only: ufw blocks it from the LAN (not a Docker-published port). Opened to Prometheus only in Slice 4.
+
+### 1.8 Git and GitHub on the VM
+- `git config --global` name `ArielOhev`, GitHub noreply email (keeps real email out of public commits).
+- `ssh-keygen -t ed25519`, public key added to GitHub as `docker-lab`; `ssh -T git@github.com` authenticated.
+- Repo cloned to `~/docker-network-lab` over SSH.
