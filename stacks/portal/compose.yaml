@@ -1,0 +1,18 @@
+# Lab portal: built from the Dockerfile in this folder (our own image).
+# Build and run: docker compose up -d --build   UI: http://192.168.1.20:8080
+name: portal
+
+services:
+  portal:
+    build: .                              # build the image from ./Dockerfile
+    image: docker-network-lab/portal:1.0  # name and tag for the built image
+    container_name: portal
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    networks:
+      - lab                               # reaches uptime-kuma by name
+
+networks:
+  lab:
+    external: true

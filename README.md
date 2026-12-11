@@ -18,8 +18,8 @@ rebuilt from this repo.
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ✅ Done: phone over WireGuard reaches lab services by name |
 | 6 | NetAlertX: network device discovery (ARP scan on the LAN) | ✅ Done: 13 devices found (LAN + lab bridge) |
 | 7 | Heimdall start page | ✅ Done: tiles for every lab service |
-| 8 | Traefik reverse proxy (HTTPS, name-based routing) | ⚪ Not started |
-| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | ⚪ Not started |
+| 8 | Traefik reverse proxy | ⏭️ Skipped, moved to Roadmap |
+| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | 🟡 In progress |
 | 10 | README, screenshots, publish | ⚪ Not started |
 
 ## Architecture (target)
@@ -85,6 +85,7 @@ stacks/    one folder per Docker Compose stack (added slice by slice)
 - GitHub Actions to validate compose files
 - Remote VPN access (port forward + DDNS)
 - Pi-hole exporter: DNS query and block counts in Prometheus/Grafana
+- Traefik reverse proxy with HTTPS and name-based routing
 
 ## Docs
 

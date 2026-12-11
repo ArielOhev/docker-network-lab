@@ -180,3 +180,4 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Scope change: Nextcloud and Vaultwarden dropped (Ariel's decision). Nextcloud's lesson (app + DB on a private network) is already covered by NetBox; Vaultwarden adds little for a network role. Slice 8 is Traefik only.
 
 **Slice 7 done.**
+- Slice 8 (Traefik) skipped by Ariel's decision; moved to the README Roadmap.
