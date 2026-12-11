@@ -14,7 +14,7 @@ rebuilt from this repo.
 | 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | ✅ Done (Ubuntu 26.04, Docker 29.10, Compose 5.8) |
 | 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ✅ Done (Pi-hole 2026.11.0 at 192.168.1.53 + 172.30.0.53) |
 | 3 | NetBox (netbox-docker) documenting the lab | ✅ Done (NetBox v4.7, lab documented: site, prefixes, DHCP range, VM, IPs) |
-| 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ⚪ Not started |
+| 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | 🟡 In progress (4.1 Uptime Kuma + failure test) |
 | 5 | VPN: WG-Easy (WireGuard), LAN-only | ⚪ Not started |
 | 6 | NetAlertX: network device discovery (ARP on macvlan) | ⚪ Not started |
 | 7 | Home services: Heimdall dashboard, Nextcloud + MariaDB | ⚪ Not started |
@@ -73,6 +73,10 @@ stacks/    one folder per Docker Compose stack (added slice by slice)
 **NetBox** as the source of truth for the lab's IP plan (the router's DHCP pool is modeled as an IP range):
 
 ![NetBox prefixes](docs/screenshots/netbox-prefixes.png)
+
+**Uptime Kuma** catching a deliberate outage (`docker stop pihole`) and the recovery:
+
+![Uptime Kuma failover test](docs/screenshots/uptime-kuma-failover-test.png)
 
 ## Roadmap
 

@@ -109,3 +109,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Result: Home LAN 60.2% utilized ((150 + 3) / 254), lab bridge 0.4%.
 
 **Slice 3 done.**
+
+## Slice 4: Monitoring
+
+### 4.1 Uptime Kuma
+- `stacks/uptime-kuma`: Uptime Kuma 2.5.13 on `lab`, UI on 3001, SQLite.
+- Monitors: `Pi-hole DNS` (A record `netbox.lab.home.arpa` via resolver 172.30.0.53 → 192.168.1.20), `NetBox` (HTTP 192.168.1.20:8000/login/), `Pi-hole Web` (HTTP 172.30.0.53/admin/).
+- Failure test: `docker stop pihole` → DNS monitor DOWN `queryA ETIMEOUT`, web monitor DOWN `EHOSTUNREACH 172.30.0.53:80`; `docker start pihole` → both UP again within a minute.
