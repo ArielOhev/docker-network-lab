@@ -116,3 +116,9 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `stacks/uptime-kuma`: Uptime Kuma 2.5.13 on `lab`, UI on 3001, SQLite.
 - Monitors: `Pi-hole DNS` (A record `netbox.lab.home.arpa` via resolver 172.30.0.53 → 192.168.1.20), `NetBox` (HTTP 192.168.1.20:8000/login/), `Pi-hole Web` (HTTP 172.30.0.53/admin/).
 - Failure test: `docker stop pihole` → DNS monitor DOWN `queryA ETIMEOUT`, web monitor DOWN `EHOSTUNREACH 172.30.0.53:80`; `docker start pihole` → both UP again within a minute.
+
+### 4.2 Prometheus + exporters
+- `sudo ufw allow in on br-lab to any port 9100,9323 proto tcp`: node-exporter (host network) and the Docker daemon metrics endpoint listen on the host, so ufw must let the `lab` bridge reach them. Ports that Docker publishes (like NetBox 8000) bypass ufw.
+- `stacks/monitoring/.env` with the Grafana admin password; `docker compose up -d` → prometheus v3.17.0, grafana 13.4.0, cadvisor 0.61.1, node-exporter v1.13.1.
+- Status → Target health: `prometheus`, `cadvisor`, `node` (172.30.0.1:9100) and `docker` (172.30.0.1:9323) UP right after start. `netbox` (172.30.0.1:8000) showed UNKNOWN / last scrape "never" on the first look (not scraped yet).
+- Targets are static (listed in `prometheus/prometheus.yml`); Prometheus pulls `/metrics` from each every 15 s and stores `up` = 1 or 0.
