@@ -152,3 +152,15 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - VPN slice verified end to end; DNS by name works over the tunnel. Learned and documented: tunnel/encapsulation, key pairs, AllowedIPs (route + ACL), ip_forward/NET_ADMIN, NAT vs static route, full vs split tunnel.
 
 **Slice 5 done.**
+
+## Slice 6: NetAlertX
+
+### 6.1 NetAlertX up
+- `stacks/netalertx`: `ghcr.io/jokob-sk/netalertx:26.11.1`, `network_mode: host`, `cap_drop: ALL` + NET_RAW/NET_ADMIN (+ entrypoint caps), `read_only: true`, tmpfs `/tmp`.
+- `sudo ufw allow from 192.168.1.0/24 to any port 20211 proto tcp`: host-network ports are not Docker-published, so ufw applies.
+- UI at `http://192.168.1.20:20211`: 0 devices before the first scan.
+
+### 6.2 Manual ARP scan
+- `docker exec netalertx arp-scan --interface=ens33 192.168.1.0/24`: 256 hosts in ~1.8 s, 6 replies (router + home devices). Several MACs are "locally administered" (phones using private/random Wi-Fi MACs).
+- Pi-hole's macvlan address 192.168.1.53 did not answer: the host can't reach its own macvlan children (expected).
+- `SCAN_SUBNETS = ['192.168.1.0/24 --interface=ens33']` set in Settings.
