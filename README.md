@@ -19,7 +19,7 @@ rebuilt from this repo.
 | 6 | NetAlertX: network device discovery (ARP scan on the LAN) | ✅ Done: 13 devices found (LAN + lab bridge) |
 | 7 | Heimdall start page | ✅ Done: tiles for every lab service |
 | 8 | Traefik reverse proxy | ⏭️ Skipped, moved to Roadmap |
-| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | 🟡 In progress |
+| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | 🟡 In progress: v1 page built and deployed; Kuma status page `lab` still to create |
 | 10 | README, screenshots, publish | ⚪ Not started |
 
 ## Architecture (target)

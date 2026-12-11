@@ -1,87 +1,343 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>docker-lab portal</title>
+  <meta name="color-scheme" content="dark light">
+  <title>docker-lab NOC · Status</title>
+  <script>
+    // Dark is the default. A saved "light" choice is applied before the page
+    // is drawn, so it never flashes.
+    try { if (localStorage.getItem("theme") === "light") document.documentElement.dataset.theme = "light"; } catch (e) {}
+  </script>
   <style>
+    /* Self-hosted fonts (no CDN). Variable fonts: one file serves every weight. */
+    @font-face { font-family: "Overpass"; font-weight: 100 900; font-display: swap; src: url("fonts/overpass-latin.woff2") format("woff2"); }
+    @font-face { font-family: "Overpass Mono"; font-weight: 300 700; font-display: swap; src: url("fonts/overpass-mono-latin.woff2") format("woff2"); }
+
+    /* ---------- Colour roles. Dark (default): deep navy NOC. ---------- */
     :root {
-      --bg: #0f1419; --card: #182029; --line: #263240; --text: #e6edf3;
-      --muted: #8b98a5; --up: #2ea043; --down: #f85149; --pending: #d29922; --none: #6e7681;
-      --accent: #58a6ff;
+      --bg: #0a0f1c;  --side: #0c1222;  --panel: #111a2e;  --panel-2: #16213a;  --down-panel: #1f1220;
+      --border: #1e2a45;  --border-strong: #2c3a5c;
+      --text: #e6ebf5;  --muted: #94a0ba;
+      --green: #3ddc84;  --red: #ff6b6b;  --red-fill: #c9353b;  --amber: #f5a524;  --blue: #6f95ff;  --blue-fill: #3b63e6;
+      --on-fill: #ffffff;  --ink: #0a0f1c;
+      --glow-green: rgba(61,220,132,.45);  --glow-red: rgba(255,107,107,.4);
+      --hb-empty: rgba(148,160,186,.16);  --msg-bg: rgba(0,0,0,.28);
+      --sans: "Overpass", system-ui, sans-serif;
+      --mono: "Overpass Mono", ui-monospace, Consolas, monospace;
+      color-scheme: dark;
     }
+    /* Light theme (optional): same roles, darker status hues for AA on white. */
+    :root[data-theme="light"] {
+      --bg: #eef1f7;  --side: #f7f9fc;  --panel: #ffffff;  --panel-2: #f4f6fb;  --down-panel: #fdeced;
+      --border: #dbe1ec;  --border-strong: #c3cbdb;
+      --text: #111827;  --muted: #4f5b73;
+      --green: #137a43;  --red: #c0262c;  --red-fill: #c0262c;  --amber: #8a5a00;  --blue: #2f55d4;  --blue-fill: #2f55d4;
+      --glow-green: rgba(19,122,67,.25);  --glow-red: rgba(192,38,44,.2);
+      --hb-empty: rgba(79,91,115,.14);  --msg-bg: rgba(17,24,39,.05);
+      color-scheme: light;
+    }
+
     * { box-sizing: border-box; }
+    ::selection { background: var(--blue-fill); color: var(--on-fill); }
+    html { scrollbar-color: var(--border-strong) var(--bg); }
     body {
-      margin: 0; background: var(--bg); color: var(--text);
-      font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      margin: 0; min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr);
+      background: var(--bg); color: var(--text); font: 15px/1.5 var(--sans); font-variant-numeric: tabular-nums;
     }
-    main { max-width: 1100px; margin: 0 auto; padding: 32px 20px 48px; }
-    header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px; }
-    h1 { margin: 0; font-size: 26px; letter-spacing: .3px; }
-    h1 span { color: var(--accent); }
-    h2 { margin: 36px 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
-    .meta { color: var(--muted); font-size: 13px; }
-    .summary { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .pill { padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; background: var(--card); }
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+    a { color: inherit; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+    .mono, code { font-family: var(--mono); font-size: .875em; }
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    svg.icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* ---------- Sidebar ---------- */
+    .sidebar {
+      position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 22px;
+      padding: 20px 14px; background: var(--side); border-right: 1px solid var(--border);
+    }
+    .app { display: flex; align-items: center; gap: 10px; padding: 0 6px; font-size: 16px; font-weight: 700; text-decoration: none; }
+    .app-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--border-strong); color: var(--green); }
+    .app-mark svg { width: 20px; height: 20px; filter: drop-shadow(0 0 4px var(--glow-green)); }
+    .nav-label { margin: 0 0 6px; padding: 0 10px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+    .nav ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+    .nav-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px;
+      color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; border: 1px solid transparent;
+    }
+    .nav-item .ico { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--panel-2); }
+    .nav-item[aria-current="page"] { background: var(--panel-2); border-color: var(--border-strong); color: var(--text); }
+    .nav-item[aria-current="page"] .ico { color: var(--green); background: var(--panel); }
+    .nav-item.is-soon { opacity: .72; cursor: default; }
+    .soon { margin-left: auto; padding: 4px 9px 3px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+    .side-foot { margin-top: auto; display: grid; gap: 10px; }
+    .host-card { padding: 12px; border-radius: 10px; background: var(--panel); border: 1px solid var(--border); font-size: 13px; }
+    .host-card b { display: block; font-size: 14px; }
+    .host-card span { color: var(--muted); }
+
+    /* Theme switch: two segments, dark is the default. */
+    .theme { display: inline-flex; gap: 2px; margin: 0; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+    .theme label { position: relative; padding: 5px 12px 3px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer; }
+    .theme input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .theme label:has(input:checked) { background: var(--panel-2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+    .theme label:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+    /* ---------- Main area (the grid background belongs to the Topology canvas, not here) ---------- */
+    .content { min-width: 0; padding: 28px 36px 56px; }
+    .page-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px; }
+    .page-head h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+    .page-head p { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .head-right { display: flex; align-items: center; gap: 14px; }
+    .clock { font-family: var(--mono); font-size: 15px; font-weight: 600; }
+
+    /* LIVE pill: green while Kuma answers, red when the feed is stale. */
+    .live {
+      display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 4px; border-radius: 999px;
+      border: 1px solid var(--border-strong); background: var(--panel); font-size: 12px; font-weight: 800; letter-spacing: .1em;
+    }
+    .live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .live.on { border-color: color-mix(in srgb, var(--green) 45%, transparent); }
+    .live.on::before { background: var(--green); box-shadow: 0 0 8px var(--glow-green); animation: pulse 2s ease-out infinite; }
+    .live.stale { border-color: color-mix(in srgb, var(--red) 45%, transparent); color: var(--red); }
+    .live.stale::before { background: var(--red); box-shadow: 0 0 8px var(--glow-red); }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--glow-green); } 70% { box-shadow: 0 0 0 7px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+    @media (prefers-reduced-motion: reduce) { .live.on::before { animation: none; } }
+
+    /* Toolbar: actions on the left, the counts on the right. */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 20px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px 6px; border-radius: 8px; border: 1px solid transparent;
+      background: var(--blue-fill); color: var(--on-fill); font: 700 13px/1.2 var(--sans); cursor: pointer;
+      box-shadow: 0 4px 14px color-mix(in srgb, var(--blue-fill) 30%, transparent);
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn:disabled { opacity: .6; cursor: progress; }
+    .btn svg.icon { width: 15px; height: 15px; }
+    .sync { color: var(--muted); font-size: 13px; }
+    .sync .failed { color: var(--red); font-weight: 700; }
+    .summary { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--muted); }
+    .summary b { color: var(--text); font-family: var(--mono); font-size: 15px; margin-right: 2px; }
+    .summary .zero b { color: var(--muted); font-weight: 400; }
+    .sum { display: inline-flex; align-items: center; gap: 7px; }
+
+    /* Status dot: glows for UP and DOWN. */
+    .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); }
+    .dot.up { background: var(--green); box-shadow: 0 0 8px var(--glow-green); }
+    .dot.down { background: var(--red); box-shadow: 0 0 8px var(--glow-red); }
+    .dot.pending { background: var(--amber); }
+
+    /* Status pill: always a word, never colour alone. */
+    .pill { display: inline-block; padding: 3px 10px 1px; border-radius: 999px; font-size: 11px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; border: 1px solid transparent; }
+    .pill.up { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+    .pill.down { color: var(--on-fill); background: var(--red-fill); }
+    .pill.pending { color: var(--ink); background: #f5a524; }
+    .pill.none, .pill.blind, .pill.checking { color: var(--muted); background: var(--hb-empty); }
+
+    /* Legend strip, as on the reference: dots with words. */
+    .legend {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 16px; padding: 10px 16px;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--panel); font-size: 13px; color: var(--muted);
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 7px; }
+    .legend .hint { margin-left: auto; }
+
+    /* ---------- Verdict card and notices ---------- */
+    .verdict { margin-top: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); overflow: hidden; }
+    .verdict-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 18px; padding: 18px 22px; }
+    .verdict h2 { margin: 0; font-size: clamp(22px, 2.6vw, 30px); font-weight: 800; line-height: 1.15; }
+    .verdict .counts { color: var(--muted); font-size: 14px; }
+    .verdict.loading h2 { color: var(--muted); }
+    .verdict.ok { border-color: color-mix(in srgb, var(--green) 35%, var(--border)); }
+    .verdict.ok h2 { color: var(--green); }
+    .verdict.check { border-color: color-mix(in srgb, var(--amber) 55%, var(--border)); }
+    .verdict.check h2 { color: var(--amber); }
+    .verdict.down, .verdict.blind { border-color: var(--red); background: var(--down-panel); box-shadow: 0 0 28px var(--glow-red); }
+    .verdict.down h2, .verdict.blind h2 { color: var(--red); }
+
+    .notams { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 13px; }
+    .notams li { display: grid; grid-template-columns: 4em 11em 9.5em 1fr; align-items: center; gap: 4px 14px; padding: 9px 22px; border-top: 1px solid var(--border); }
+    .notams .up-case { text-transform: uppercase; letter-spacing: .03em; }
+    .notams .n-name { font-weight: 700; }
+    .notams .n-addr { color: var(--muted); overflow-wrap: anywhere; }
+    .verdict.ok .notams li { grid-template-columns: 1fr; color: var(--green); letter-spacing: .06em; }
+    .verdict.blind .notams li.hint { grid-template-columns: 1fr; font-family: var(--sans); font-size: 14px; color: var(--text); }
+
+    /* The technical error from refresh(), right under the verdict. */
+    .error { display: none; margin-top: 8px; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--red); background: var(--down-panel); color: var(--red); font-family: var(--mono); font-size: 13px; }
+
+    /* ---------- Service cards ---------- */
+    .section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 32px 0 12px; }
+    .section-head h2 { margin: 0; font-size: 18px; font-weight: 800; }
+    .section-head span { color: var(--muted); font-size: 13px; }
+
+    .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); grid-auto-flow: dense; gap: 16px; }
     .card {
-      display: block; padding: 16px; border: 1px solid var(--line); border-radius: 10px;
-      background: var(--card); color: inherit; text-decoration: none; transition: border-color .15s;
+      display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px 18px;
+      border: 1px solid var(--border); border-radius: 12px; background: var(--panel);
+      transition: border-color .2s ease-out;
     }
-    a.card:hover { border-color: var(--accent); }
-    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .name { font-weight: 600; font-size: 16px; }
-    .desc { color: var(--muted); font-size: 13px; margin-top: 4px; }
-    .addr { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); margin-top: 10px; }
-    .status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--none); }
-    .up .dot { background: var(--up); box-shadow: 0 0 8px var(--up); }
-    .down .dot { background: var(--down); box-shadow: 0 0 8px var(--down); }
-    .pending .dot { background: var(--pending); }
-    .up { color: var(--up); } .down { color: var(--down); } .pending { color: var(--pending); } .none { color: var(--none); }
-    .uptime { font-size: 12px; color: var(--muted); margin-top: 6px; }
-    table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
-    th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
-    th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
-    td code { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+    .card:hover { border-color: var(--border-strong); }
+    .c-head { display: flex; align-items: center; gap: 10px; }
+    .c-name { margin: 0; min-width: 0; font-size: 16px; font-weight: 700; }
+    .c-name a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+    .c-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .c-name svg.icon { width: 13px; height: 13px; color: var(--muted); }
+    .c-head .pill { margin-left: auto; }
+    .c-desc { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
+    .c-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    .c-foot .mono { overflow-wrap: anywhere; }
+    .c-idx { font-family: var(--mono); font-size: 12px; }
+
+    /* Heartbeat bar: the last 50 checks, newest on the right. */
+    .hb { display: block; width: 100%; height: 28px; }
+    .hb .b1 { fill: var(--green); }  .hb .b0 { fill: var(--red); }
+    .hb .b2, .hb .b3 { fill: var(--amber); }  .hb .bx { fill: var(--hb-empty); }
+    .hb-axis { display: flex; justify-content: space-between; margin-top: -8px; color: var(--muted); font-size: 11px; }
+    .c-note { margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px dashed var(--border-strong); color: var(--muted); font-size: 13px; }
+
+    /* Response time + glowing sparkline, and 24 h uptime. */
+    .metrics { display: grid; grid-template-columns: 1fr auto; gap: 16px; margin: 0; }
+    .metrics dt { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; }
+    .metrics dd { margin: 2px 0 0; display: flex; align-items: center; gap: 10px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
+    .metrics dd b { color: var(--text); font-size: 20px; font-weight: 600; }
+    .spark { flex: 1; width: 100%; max-width: 140px; height: 26px; overflow: visible; }
+    .spark polyline { fill: none; stroke: var(--green); stroke-width: 1.6; vector-effect: non-scaling-stroke; filter: drop-shadow(0 0 3px var(--glow-green)); }
+
+    /* DOWN cards come first, twice as wide, with a red glow and Kuma's error text. */
+    .card.is-down { border-color: var(--red); background: var(--down-panel); box-shadow: 0 0 24px var(--glow-red); }
+    .card.is-down .hb { height: 36px; }
+    .card.is-caution { border-color: color-mix(in srgb, var(--amber) 60%, var(--border)); }
+    .c-msg { margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--msg-bg); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+    .c-msg b { color: var(--red); }
+    @media (min-width: 1100px) { .card.is-down { grid-column: span 2; } }
+
+    /* ---------- Networks ---------- */
+    .table-card { padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+    th:first-child { border-radius: 8px 0 0 8px; }  th:last-child { border-radius: 0 8px 8px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 12px 18px; border-bottom: 1px solid var(--border); }
     tr:last-child td { border-bottom: 0; }
-    .error { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--down); border-radius: 8px; color: var(--down); display: none; }
-    footer { margin-top: 40px; color: var(--muted); font-size: 12px; }
-    footer a { color: var(--accent); }
+    th { background: var(--panel-2); color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+    td code { color: var(--blue); }
+
+    footer { margin-top: 32px; color: var(--muted); font-size: 13px; }
+    footer p { margin: 0 0 4px; }
+
+    /* ---------- Tablet and phone: the sidebar folds into a top bar ---------- */
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+      .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--border); }
+      .nav { flex: 1 1 auto; }
+      .nav-label, .host-card { display: none; }
+      .nav ul { display: flex; gap: 4px; overflow-x: auto; }
+      .nav-item { padding: 6px 10px; white-space: nowrap; }
+      .nav-item .ico { width: 24px; height: 24px; }
+      .side-foot { margin: 0; }
+      .content { padding: 20px 16px 40px; }
+    }
+    @media (max-width: 640px) {
+      .summary { margin-left: 0; width: 100%; }
+      .legend .hint { margin-left: 0; }
+      .verdict-head { padding: 16px; }
+      /* Notices wrap: id | name, then state and address under the name. */
+      .notams li { grid-template-columns: 4em 1fr; padding: 9px 16px; }
+      .notams li > :nth-child(n+3) { grid-column: 2; justify-self: start; }
+      .wall { grid-template-columns: 1fr; }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; }
+      tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+      tr:last-child { border-bottom: 0; }
+      td { padding: 0; border: 0; }
+      td:first-child { grid-column: 1 / -1; font-weight: 700; }
+      td:last-child { grid-column: 1 / -1; color: var(--muted); }
+    }
   </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1><span>docker-lab</span> portal</h1>
-    <div class="meta">Ubuntu VM · Docker Engine · <code>192.168.1.20</code></div>
-  </header>
+  <aside class="sidebar">
+    <a class="app" href="/">
+      <span class="app-mark" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 20 20"><circle cx="10" cy="4.5" r="2"/><circle cx="4.5" cy="15" r="2"/><circle cx="15.5" cy="15" r="2"/><path d="M9 6.3 5.5 13.2M11 6.3l3.5 6.9M6.5 15h7"/></svg>
+      </span>
+      docker-lab NOC
+    </a>
+    <nav class="nav" aria-label="Main">
+      <p class="nav-label">MONITORING</p>
+      <ul>
+        <li><a class="nav-item" href="/" aria-current="page">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><path d="M2 10h3l2.5-6 3.5 12 2.5-6H18"/></svg></span>Status</a></li>
+        <li><span class="nav-item is-soon" aria-disabled="true">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><path d="M3 14a7 7 0 1 1 14 0"/><path d="m10 14 3.5-5"/></svg></span>NOC<span class="soon">Soon<span class="sr-only">, not available yet</span></span></span></li>
+        <li><span class="nav-item is-soon" aria-disabled="true">
+          <span class="ico"><svg class="icon" viewBox="0 0 20 20"><circle cx="4.5" cy="5" r="2"/><circle cx="15.5" cy="5" r="2"/><circle cx="10" cy="15" r="2"/><path d="M6.5 5h7M5.6 6.8l3.3 6.4M14.4 6.8l-3.3 6.4"/></svg></span>Topology<span class="soon">Soon<span class="sr-only">, not available yet</span></span></span></li>
+      </ul>
+    </nav>
+    <div class="side-foot">
+      <div class="host-card"><b>docker-lab</b><span class="mono">192.168.1.20</span> <span>· Ubuntu VM</span></div>
+      <fieldset class="theme" id="theme">
+        <legend class="sr-only">Colour theme</legend>
+        <label><input type="radio" name="theme" value="dark">Dark</label>
+        <label><input type="radio" name="theme" value="light">Light</label>
+      </fieldset>
+    </div>
+  </aside>
 
-  <div class="summary" id="summary">
-    <div class="pill">Loading status…</div>
-  </div>
-  <div class="error" id="error"></div>
+  <main class="content">
+    <header class="page-head">
+      <div>
+        <h1>Service Status</h1>
+        <p>Live health of every lab service on docker-lab (<span class="mono">192.168.1.20</span>)</p>
+      </div>
+      <div class="head-right">
+        <time class="clock" id="clock">--:--:--</time>
+        <span class="live" id="live">CONNECTING</span>
+      </div>
+    </header>
 
-  <h2>Services</h2>
-  <div class="grid" id="services"></div>
+    <div class="toolbar">
+      <button class="btn" id="refresh-now" type="button">
+        <svg class="icon" viewBox="0 0 20 20"><path d="M16.5 10a6.5 6.5 0 1 1-2-4.7"/><path d="M16.5 3.5v3.8h-3.8"/></svg>Refresh now</button>
+      <span class="sync" id="fresh">Not synced yet</span>
+      <div class="summary" id="board"></div>
+    </div>
 
-  <h2>Networks</h2>
-  <table>
-    <thead><tr><th>Network</th><th>Subnet</th><th>Driver</th><th>Used for</th></tr></thead>
-    <tbody>
-      <tr><td>Home LAN</td><td><code>192.168.1.0/24</code></td><td>physical (ens33)</td><td>VM, PC, router, phones</td></tr>
-      <tr><td><code>lan</code></td><td><code>192.168.1.53/32</code> range</td><td>macvlan</td><td>Pi-hole's own LAN address</td></tr>
-      <tr><td><code>lab</code></td><td><code>172.30.0.0/24</code></td><td>bridge (br-lab)</td><td>containers talk to each other by name</td></tr>
-      <tr><td>WireGuard</td><td><code>10.8.0.0/24</code></td><td>wg0 (in wg-easy)</td><td>VPN clients, NATed into <code>lab</code></td></tr>
-    </tbody>
-  </table>
+    <div class="legend" aria-label="Legend">
+      <span><i class="dot up"></i>Up</span>
+      <span><i class="dot down"></i>Down</span>
+      <span><i class="dot pending"></i>Pending / maintenance</span>
+      <span><i class="dot"></i>No data</span>
+      <span class="hint">S01–S08 are fixed service numbers · bars = last 50 checks</span>
+    </div>
 
-  <footer>
-    Status from Uptime Kuma (status page <code>lab</code>), refreshed every 30 s.
-    Last update: <span id="updated">never</span>.
-    Served by nginx from a custom image built with a <code>Dockerfile</code>.
-  </footer>
-</main>
+    <!-- Verdict and notices: filled in by render(). -->
+    <section class="verdict loading" id="verdict">
+      <div class="verdict-head"><h2>Checking services…</h2></div>
+    </section>
+    <div class="error" id="error" role="alert"></div>
+    <p class="sr-only" id="announce" aria-live="polite"></p>
+
+    <div class="section-head"><h2>Services</h2><span>newest check on the right</span></div>
+    <div class="wall" id="services"></div>
+
+    <div class="section-head"><h2>Networks</h2></div>
+    <div class="table-card">
+      <table>
+        <thead><tr><th>Network</th><th>Subnet</th><th>Type / interface</th><th>Used for</th></tr></thead>
+        <tbody>
+          <tr><td>Home LAN</td><td><code>192.168.1.0/24</code></td><td>physical NIC <code>ens33</code></td><td>VM, PC, router, phones</td></tr>
+          <tr><td><code>lan</code></td><td><code>192.168.1.0/24</code>, ip-range <code>192.168.1.53/32</code></td><td>Docker macvlan, parent <code>ens33</code></td><td>Pi-hole's own LAN address</td></tr>
+          <tr><td><code>lab</code></td><td><code>172.30.0.0/24</code></td><td>Docker bridge <code>br-lab</code></td><td>containers talk to each other by name</td></tr>
+          <tr><td>WireGuard</td><td><code>10.8.0.0/24</code></td><td>tunnel <code>wg0</code> (in wg-easy)</td><td>VPN clients, NATed into <code>lab</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <footer>
+      <p>Status from Uptime Kuma (status page <code>lab</code>), refreshed every 30 s.</p>
+      <p>Served by nginx from a custom image built with a <code>Dockerfile</code>.</p>
+    </footer>
+  </main>
 
 <script>
   // Every service in the lab. `monitor` is the monitor name in Uptime Kuma.
@@ -97,32 +353,170 @@
   ];
   const SLUG = "lab";
   const LABEL = { 1: ["up", "UP"], 0: ["down", "DOWN"], 2: ["pending", "PENDING"], 3: ["pending", "MAINTENANCE"] };
+  const BEATS = 50;                 // how many checks the heartbeat bar shows
+
+  // ---- small helpers ----
+  const $ = id => document.getElementById(id);
+  const hhmmss = d => d.toLocaleTimeString([], { hour12: false });       // always 24 h
+  const idx = i => "S" + String(i + 1).padStart(2, "0");                  // fixed number per service
+  // Kuma's error text comes from outside, so escape it before putting it in HTML.
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const EXT = `<svg class="icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9.5V13H3V5h3.5"/></svg>`;
+  let lastGood = null;              // time of the last successful read of Kuma
+  let lastHeadline = "";            // so the screen reader only hears changes
+
+  // ---- live clock, every second ----
+  function tick() { $("clock").textContent = hhmmss(new Date()); }
+  tick();
+  setInterval(tick, 1000);
+
+  // ---- theme switch: dark by default, "light" is remembered ----
+  function applyTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    document.querySelector(`#theme input[value="${theme}"]`).checked = true;
+  }
+  $("theme").addEventListener("change", e => {
+    try { localStorage.setItem("theme", e.target.value); } catch (err) { /* storage blocked: lasts until reload */ }
+    applyTheme(e.target.value);
+  });
+  applyTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+
+  // ---- "Refresh now" runs the same refresh() as the 30 s timer ----
+  $("refresh-now").addEventListener("click", async e => {
+    e.currentTarget.disabled = true;
+    try { await refresh(); } finally { $("refresh-now").disabled = false; }
+  });
+
+  // ---- SVG pieces ----
+  // Heartbeat bar: one rounded bar per check, empty slots on the left.
+  function heartbeatSvg(beats) {
+    const pad = BEATS - beats.length, w = 6;
+    let bars = "";
+    for (let i = 0; i < BEATS; i++) {
+      const b = beats[i - pad];
+      bars += `<rect x="${i * w}" y="0" width="${w - 2}" height="30" rx="1.5" class="${b ? "b" + b.status : "bx"}"/>`;
+    }
+    const down = beats.filter(b => b.status === 0).length;
+    const label = `Last ${beats.length} checks: ${beats.length - down} not down, ${down} down`;
+    return `<svg class="hb" viewBox="0 0 ${BEATS * w - 2} 30" preserveAspectRatio="none" role="img" aria-label="${label}">${bars}</svg>
+            <div class="hb-axis" aria-hidden="true"><span>${beats.length} checks ago</span><span>now</span></div>`;
+  }
+  // Sparkline of response time (ping in ms). Checks without a ping are skipped.
+  function sparkSvg(pings) {
+    if (pings.length < 2) return "";
+    const max = Math.max(...pings), min = Math.min(...pings), span = (max - min) || 1;
+    const pts = pings.map((p, i) => `${(i / (pings.length - 1)) * 100},${22 - ((p - min) / span) * 20}`).join(" ");
+    return `<svg class="spark" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+  }
+
+  // ---- state of one service ----
+  // Same rules as before, plus "blind" (Kuma not reachable) and "checking" (first load).
+  function stateOf(s, statusByName, kumaOk) {
+    if (kumaOk === null) return { cls: "checking", text: "CHECKING" };
+    if (!kumaOk) return s.self ? { cls: "down", text: "NO RESPONSE" } : { cls: "blind", text: "NOT CHECKED" };
+    if (s.self) return { cls: "up", text: "UP" };
+    const st = statusByName[s.monitor];
+    if (!st) return { cls: "none", text: "NO DATA" };
+    const [cls, text] = LABEL[st.status] || ["none", "UNKNOWN"];
+    return { cls, text };
+  }
+  const RANK = { down: 0, pending: 1, none: 2, blind: 2, checking: 3, up: 4 };   // card order
+
+  function cardHtml(r) {
+    const st = r.st || {};
+    const beats = st.beats || [];
+    let body;
+    if (r.cls === "checking")   body = `<p class="c-note">Checking…</p>`;
+    else if (r.cls === "blind") body = `<p class="c-note">Not checked: Uptime Kuma is not reachable.</p>`;
+    else if (r.self)            body = `<p class="c-note">${r.cls === "up" ? "Answering: this page's data comes from here." : "No answer through the /kuma/ proxy."}</p>`;
+    else if (!beats.length)     body = `<p class="c-note">No checks yet. Is “${esc(r.monitor)}” on status page <code>${SLUG}</code>?</p>`;
+    else {
+      const pings = beats.map(b => b.ping).filter(p => typeof p === "number");
+      const last = beats[beats.length - 1];
+      const ms = typeof last.ping === "number" ? `<b>${Math.round(last.ping)}</b> ms` : "<b>—</b>";
+      const up = st.uptime != null ? `<b>${(st.uptime * 100).toFixed(1)}</b> %` : "<b>—</b>";
+      body = heartbeatSvg(beats) +
+        `<dl class="metrics"><div><dt>RESPONSE</dt><dd>${ms}${sparkSvg(pings)}</dd></div>
+                             <div><dt>24 H UPTIME</dt><dd>${up}</dd></div></dl>`;
+      if (r.cls === "down") {
+        // Count the checks at the end of the list that are all DOWN.
+        let n = 0;
+        for (let i = beats.length - 1; i >= 0 && beats[i].status === 0; i--) n++;
+        body += `<p class="c-msg"><b>Down for the last ${n} check${n === 1 ? "" : "s"}.</b> ${esc(last.msg || "No error message from Kuma.")}</p>`;
+      }
+    }
+    const kind = r.cls === "down" ? " is-down" : r.cls === "pending" ? " is-caution" : "";
+    return `<article class="card${kind}">
+        <div class="c-head"><span class="dot ${r.cls}" aria-hidden="true"></span>
+          <h3 class="c-name"><a href="${r.url}" target="_blank" rel="noopener">${r.name}${EXT}<span class="sr-only"> (opens in a new tab)</span></a></h3>
+          <span class="pill ${r.cls}">${r.text}</span></div>
+        <p class="c-desc">${r.desc}</p>
+        ${body}
+        <div class="c-foot"><span class="mono">${r.addr}</span><span class="c-idx">${r.id}</span></div>
+      </article>`;
+  }
 
   function render(statusByName, kumaOk) {
-    let up = 0, down = 0, unknown = 0;
-    const html = SERVICES.map(s => {
-      let cls = "none", text = "NO MONITOR", uptime = "";
-      if (s.self) {
-        [cls, text] = kumaOk ? ["up", "UP"] : ["down", "DOWN"];
-      } else if (statusByName[s.monitor]) {
-        const st = statusByName[s.monitor];
-        [cls, text] = LABEL[st.status] || ["none", "UNKNOWN"];
-        if (st.uptime != null) uptime = `24 h uptime: ${(st.uptime * 100).toFixed(1)}%`;
-      }
-      if (cls === "up") up++; else if (cls === "down") down++; else unknown++;
-      const addr = s.url.replace(/^https?:\/\//, "");
-      return `<a class="card" href="${s.url}" target="_blank" rel="noopener">
-          <div class="row"><span class="name">${s.name}</span>
-            <span class="status ${cls}"><span class="dot"></span>${text}</span></div>
-          <div class="desc">${s.desc}</div>
-          ${uptime ? `<div class="uptime">${uptime}</div>` : ""}
-          <div class="addr">${addr}</div></a>`;
-    }).join("");
-    document.getElementById("services").innerHTML = html;
-    document.getElementById("summary").innerHTML =
-      `<div class="pill up">● ${up} up</div><div class="pill down">● ${down} down</div>` +
-      `<div class="pill none">● ${unknown} no data</div>`;
-    document.getElementById("updated").textContent = new Date().toLocaleTimeString();
+    const now = hhmmss(new Date());
+    if (kumaOk) lastGood = now;
+    const blind = kumaOk === false, loading = kumaOk === null;
+
+    // 1. Each service's state, then the cards: DOWN first, UP last, S-number inside a group.
+    const rows = SERVICES.map((s, i) => ({
+      ...s, ...stateOf(s, statusByName, kumaOk), id: idx(i), i,
+      st: s.monitor ? statusByName[s.monitor] : null,
+      addr: s.url.replace(/^https?:\/\//, ""),
+    }));
+    const ordered = [...rows].sort((a, b) => RANK[a.cls] - RANK[b.cls] || a.i - b.i);
+    $("services").innerHTML = ordered.map(cardHtml).join("");
+
+    // 2. Counts, kept separate per state.
+    const count = text => rows.filter(r => r.text === text).length;
+    const up = rows.filter(r => r.cls === "up").length, down = rows.filter(r => r.cls === "down").length;
+    const other = rows.length - up - down;
+    const otherDetail = ["PENDING", "MAINTENANCE", "NO DATA", "UNKNOWN"]
+      .map(t => count(t) && `${count(t)} ${t.toLowerCase()}`).filter(Boolean).join(" · ");
+    const sum = (cls, num, label) =>
+      `<span class="sum${num === 0 ? " zero" : ""}"><i class="dot ${cls}"></i><b>${blind || loading ? "—" : num}</b>${label}</span>`;
+    $("board").innerHTML = sum("up", up, "up") + sum("down", down, "down") +
+      sum("pending", other, blind ? `${rows.length} not checked` : `other${otherDetail ? ` (${otherDetail})` : ""}`);
+
+    // 3. LIVE pill and sync time: when we last read Kuma, and when it failed.
+    $("live").className = `live${loading ? "" : blind ? " stale" : " on"}`;
+    $("live").textContent = loading ? "CONNECTING" : blind ? "STALE" : "LIVE";
+    $("fresh").innerHTML = lastGood
+      ? `Last sync <span class="mono">${lastGood}</span>${blind ? ` · <span class="failed">failed <span class="mono">${now}</span></span>` : ""}`
+      : (blind ? `<span class="failed">Sync failed <span class="mono">${now}</span>, never read Kuma</span>` : "Not synced yet");
+
+    // 4. Verdict and notices (one per service that is not UP).
+    const notice = r => `<li><span class="up-case">${r.id}</span><span class="up-case n-name">${r.name}</span>
+        <span><span class="pill ${r.cls}">${r.text}</span></span><span class="n-addr">${r.addr}</span></li>`;
+    const notUp = rows.filter(r => r.cls !== "up").sort((a, b) => RANK[a.cls] - RANK[b.cls] || a.i - b.i);
+    const counts = [up && `${up} up`, down && `${down} down`, otherDetail].filter(Boolean).join(" · ");
+    let mood, headline, extra = "";
+    if (loading) {
+      mood = "loading"; headline = "Checking services…";
+    } else if (blind) {
+      mood = "blind"; headline = "Status unknown — Uptime Kuma not reachable";
+      const kuma = rows.find(r => r.self);
+      extra = `<ol class="notams" aria-label="Notices">${notice(kuma).replace(kuma.addr + "<", `${kuma.addr} via /kuma/ proxy<`)}
+        <li class="hint"><span>No service was checked. Check the monitoring stack: <code>docker compose ps</code> in <code>stacks/monitoring</code>. Retrying every 30 s.</span></li></ol>`;
+    } else if (down) {
+      mood = "down"; headline = `${down} ${down === 1 ? "service" : "services"} down`;
+      extra = `<ol class="notams" aria-label="Notices">${notUp.map(notice).join("")}</ol>`;
+    } else if (notUp.length) {
+      mood = "check"; headline = `${up} of ${rows.length} services up`;
+      extra = `<ol class="notams" aria-label="Notices">${notUp.map(notice).join("")}</ol>`;
+    } else {
+      mood = "ok"; headline = `All ${rows.length} services operational`;
+      extra = `<ol class="notams" aria-label="Notices"><li>NIL NOTAMS · ${up} OF ${rows.length} OPERATIONAL</li></ol>`;
+    }
+    const v = $("verdict");
+    v.className = `verdict ${mood}`;
+    v.innerHTML = `<div class="verdict-head"><h2>${headline}</h2>${loading || blind ? "" : `<span class="counts">${counts}</span>`}</div>${extra}`;
+
+    // 5. Screen readers hear the verdict only when it changes.
+    if (headline !== lastHeadline && !loading) { $("announce").textContent = headline; lastHeadline = headline; }
   }
 
   async function refresh() {
@@ -139,7 +533,8 @@
         for (const m of group.monitorList) {
           const list = beats.heartbeatList[m.id] || [];
           const last = list[list.length - 1];
-          byName[m.name] = { status: last ? last.status : null, uptime: beats.uptimeList[`${m.id}_24`] };
+          // `beats`: the last 50 checks, for the heartbeat bar and the sparkline.
+          byName[m.name] = { status: last ? last.status : null, uptime: beats.uptimeList[`${m.id}_24`], beats: list.slice(-BEATS) };
         }
       }
       err.style.display = "none";
@@ -151,6 +546,7 @@
     }
   }
 
+  render({}, null);    // first paint: every card shows CHECKING until Kuma answers
   refresh();
   setInterval(refresh, 30000);
 </script>

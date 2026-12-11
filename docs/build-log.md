@@ -181,3 +181,15 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 
 **Slice 7 done.**
 - Slice 8 (Traefik) skipped by Ariel's decision; moved to the README Roadmap.
+
+## Slice 9: Lab portal
+
+### 9.1 Portal v1: status page in our own nginx image (2026-12-11 / 12)
+- `stacks/portal`: `Dockerfile` on `nginx:1.31.11-alpine` (pinned), our `nginx.conf` reverse-proxies `/kuma/` to `uptime-kuma:3001` over the `lab` network, so the browser talks to one origin (no CORS). Image `docker-network-lab/portal:1.0`, host port 8080.
+- UI design: a modern NOC web-app look, from a visual reference (not in the repo):
+  - First direction ("briefing board", airfield signage) was critiqued (24/40, dual-agent review) and its P1/P2 findings fixed, then replaced by Ariel's NOC web-app direction (`docs/portal-spec.md`, "Visual direction").
+  - Result: left sidebar (Status; NOC and Topology "Soon"), LIVE pill and last sync, counts, verdict card with one notice per non-UP service (NIL NOTAMS when all up), a separate "Kuma unreachable" state, service cards with a 50-check heartbeat bar, response sparkline and 24 h uptime, Networks table, phone layout, dark default + light theme, WCAG AA contrast measured in both themes.
+  - Fonts self-hosted (Overpass, Overpass Mono, `site/fonts/`), no CDN.
+- Checked against local fake Kuma servers (all up / two down / Kuma unreachable / pending) through an SSH tunnel; design approved by Ariel.
+- `docker compose up -d --build`: layers 1–2 (`FROM`, `COPY nginx.conf`) came from cache, only `COPY site/` was rebuilt, because Dockerfile lines go from least to most changing. Container recreated, healthy; page and fonts served on `:8080`.
+- **Still open in 9.1:** Uptime Kuma has no status page `lab` yet (`/api/status-page/lab` → 404 "Status Page Not Found"), so the live page shows the "status unknown" state. Next: add the HTTP monitors and create + publish status page `lab`, then the stop-Pi-hole test.
