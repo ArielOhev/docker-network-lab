@@ -122,3 +122,8 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `stacks/monitoring/.env` with the Grafana admin password; `docker compose up -d` → prometheus v3.17.0, grafana 13.4.0, cadvisor 0.61.1, node-exporter v1.13.1.
 - Status → Target health: `prometheus`, `cadvisor`, `node` (172.30.0.1:9100) and `docker` (172.30.0.1:9323) UP right after start. `netbox` (172.30.0.1:8000) showed UNKNOWN / last scrape "never" on the first look (not scraped yet).
 - Targets are static (listed in `prometheus/prometheus.yml`); Prometheus pulls `/metrics` from each every 15 s and stores `up` = 1 or 0.
+
+### 4.3 Grafana
+- Admin password set with `grafana cli admin reset-admin-password` (env var only applies on first start, when Grafana's DB is created); value kept in git-ignored `stacks/monitoring/.env`.
+- Prometheus data source came from provisioning (`grafana/provisioning/datasources/prometheus.yml`), no manual setup.
+- Imported dashboard 1860 (Node Exporter Full) via `/dashboard/import`: node `docker-lab`, instance 172.30.0.1:9100, 2 cores, 7 GiB RAM, 37 GiB root FS. Network panel shows ens33, docker0, br-lab, the NetBox project bridge and one veth per container.
