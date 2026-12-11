@@ -63,3 +63,10 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - `cp .env.example .env` (values already match this network); `git status` clean proves `.env` is ignored.
 
 **Slice 1 done.**
+
+## Slice 2: DNS with Pi-hole
+
+### 2.1 macvlan test
+- `ip link set ens33 promisc on`, temporary macvlan network `test-mv` on `ens33`, alpine container at `192.168.1.250`.
+- From the Windows PC: ping 192.168.1.250 → 4/4 replies, TTL 64, <1 ms. `arp -a` shows its own MAC `4e-68-58-58-0f-7d` (locally administered, not the VM's MAC).
+- Result: **macvlan works** on this network (wired NIC, VMware bridged). `LAN_DRIVER=macvlan`.

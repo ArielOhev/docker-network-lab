@@ -22,4 +22,21 @@ into iptables by Docker and bypass ufw rules. This is expected Docker behavior;
 the lab only runs on a home LAN and nothing is port-forwarded from the internet.
 
 ## Pi-hole on macvlan, and dual-homed
-To be filled in Slice 2.
+Pi-hole gets its own LAN address (`192.168.1.53`) on a **macvlan** network, so
+LAN clients query it directly, like any other DNS server on the segment. No
+port 53 is published on the host, so `systemd-resolved` on the host does not
+need to be disabled. macvlan was chosen after a test (see build log 2.1); the
+script also supports `ipvlan` L2 for networks that drop unknown MACs (Wi-Fi).
+
+Linux blocks traffic between a host and its own macvlan children, and bridge
+containers leave through the host, so they could not reach `192.168.1.53`.
+Pi-hole therefore has a second leg on the internal `lab` bridge
+(`172.30.0.53`). Containers and VPN clients use that address. `gw_priority`
+puts its default route on the bridge.
+
+The `lan` network has `--ip-range=192.168.1.53/32`, so Docker can only assign
+that one LAN address and never collides with the router's DHCP pool.
+
+Local records are defined in `compose.yaml` (`FTLCONF_dns_hosts`), not clicked
+in the UI, so they are versioned in Git. Settings set by environment variables
+are read-only in the Pi-hole UI.

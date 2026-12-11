@@ -1,0 +1,47 @@
+# Pi-hole v6 - DNS for the lab
+# Run from this folder:
+#   docker compose --env-file ../../.env --env-file .env up -d
+name: dns
+
+services:
+  pihole:
+    image: pihole/pihole:2026.11.0
+    container_name: pihole
+    hostname: pihole
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jerusalem
+      # Admin password comes from stacks/dns/.env (git-ignored)
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD:?set PIHOLE_PASSWORD in stacks/dns/.env}
+      # Answer queries from any subnet (LAN, lab bridge, VPN)
+      FTLCONF_dns_listeningMode: ALL
+      # Where Pi-hole forwards names it doesn't know
+      FTLCONF_dns_upstreams: 1.1.1.1;9.9.9.9
+      # Local DNS records: "IP hostname", one per line
+      FTLCONF_dns_hosts: |-
+        ${PIHOLE_IP} pihole.lab.home.arpa
+        ${HOST_IP} docker-lab.lab.home.arpa
+        ${HOST_IP} netbox.lab.home.arpa
+        ${HOST_IP} grafana.lab.home.arpa
+        ${HOST_IP} prometheus.lab.home.arpa
+        ${HOST_IP} kuma.lab.home.arpa
+        ${HOST_IP} vpn.lab.home.arpa
+        ${HOST_IP} portal.lab.home.arpa
+    volumes:
+      - ./etc-pihole:/etc/pihole
+    # Roadmap (DHCP): add cap_add: [NET_ADMIN] and FTLCONF_dhcp_* settings
+    networks:
+      lan:
+        # Real IP on the home LAN - clients query this address
+        ipv4_address: ${PIHOLE_IP}
+      lab:
+        # Second leg on the internal bridge - containers and VPN clients use this
+        ipv4_address: ${PIHOLE_LAB_IP}
+        # Default route goes out via the bridge (host NAT), not the LAN leg
+        gw_priority: 1
+
+networks:
+  lan:
+    external: true
+  lab:
+    external: true

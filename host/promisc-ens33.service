@@ -1,0 +1,15 @@
+# /etc/systemd/system/promisc-ens33.service
+# Keeps ens33 in promiscuous mode after reboot so it accepts frames
+# for the MAC addresses of macvlan containers.
+[Unit]
+Description=Promiscuous mode on ens33 for Docker macvlan
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ip link set ens33 promisc on
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
