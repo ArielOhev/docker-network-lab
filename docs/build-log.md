@@ -100,3 +100,12 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 
 ### 3.2 Admin user
 - No default superuser (`SKIP_SUPERUSER=true`, avoids a known default password). Created one with `./nb.sh exec netbox /opt/netbox/netbox/manage.py createsuperuser`; logged in at `http://192.168.1.20:8000`.
+
+### 3.3–3.4 Documenting the lab in NetBox
+- Site `home-lab`. Prefixes `192.168.1.0/24` (Home LAN) and `172.30.0.0/24` (Docker lab bridge), both scoped to the site.
+- IP range `192.168.1.100–249` = router DHCP pool, marked populated and utilized.
+- Virtualization: cluster type `VMware Workstation`, cluster `ariel-pc`, VM `docker-lab` (2 vCPU, 8 GB), interface `ens33`.
+- IPs: `192.168.1.20/24` (docker-lab, primary, on ens33), `192.168.1.53/24` + `172.30.0.53/24` (Pi-hole), `192.168.1.1/24` (gateway).
+- Result: Home LAN 60.2% utilized ((150 + 3) / 254), lab bridge 0.4%.
+
+**Slice 3 done.**
