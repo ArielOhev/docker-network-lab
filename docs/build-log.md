@@ -42,3 +42,9 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 ### 1.5 Hardening
 - `/etc/fstab`: `tmpfs /dev/shm tmpfs defaults,noexec,nosuid,nodev 0 0`, remounted, verified with `mount | grep /dev/shm`.
 - ufw: `allow OpenSSH` before `enable`; `ufw status verbose` shows active, 22/tcp allowed.
+
+### 1.6 Docker Engine
+- Docker apt repo (deb822 `docker.sources`, signed by `/etc/apt/keyrings/docker.asc`).
+- Installed `docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin`.
+- User added to `docker` group (note: equivalent to root on this host).
+- Verified: `hello-world` OK. Docker Engine 29.10.2 (API 1.57), containerd v2.4.3, runc 1.5.3, Docker Compose v5.8.1.
