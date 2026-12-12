@@ -245,3 +245,11 @@ What was actually done, in order. Source for `host/setup.md` and the README.
   - The scale is about 0.79 on a laptop canvas.
 - Test: `docker run -d --name maptest --network lab nginx:1.31.11-alpine` → on the map under `lab` after 35 s with `172.30.0.9` / `c2:8b:28:38:a3:ad` (same as `docker inspect`), shown as not monitored; `docker rm -f maptest` → gone after 65 s.
 - Not looked at in a browser yet (no browser on the VM).
+
+### 9.6 Wrap-up: failure test and screenshots (2026-12-12)
+- Failure test with `docker stop pihole` on all three pages:
+  - Status: the Pi-hole card turned red, banner "1 service down".
+  - NOC: the Pi-hole API timeout (`ConnectTimeout`) showed about a minute before Uptime Kuma marked Pi-hole down.
+  - Topology: Pi-hole dropped off the map, because a stopped container leaves all its networks, and appeared under "Not on the map".
+- Screenshots added: `docs/screenshots/portal-noc.png`, `portal-status-pihole-down.png`, `portal-noc-pihole-down.png`, `portal-topology.png`. README has a new "Lab portal" section.
+- Startup check after host sleep: 14 containers up, `portal-topology.timer` running every minute.

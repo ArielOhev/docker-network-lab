@@ -19,7 +19,7 @@ rebuilt from this repo.
 | 6 | NetAlertX: network device discovery (ARP scan on the LAN) | ✅ Done: 13 devices found (LAN + lab bridge) |
 | 7 | Heimdall start page | ✅ Done: tiles for every lab service |
 | 8 | Traefik reverse proxy | ⏭️ Skipped, moved to Roadmap |
-| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | 🟡 In progress: v2 FastAPI portal in a multi-stage non-root image with Status, NOC and Topology tabs; 9.6 wrap-up left |
+| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | ✅ Done |
 | 10 | README, screenshots, publish | ⚪ Not started |
 
 ## Architecture (target)
@@ -77,6 +77,46 @@ stacks/    one folder per Docker Compose stack (added slice by slice)
 **Uptime Kuma** catching a deliberate outage (`docker stop pihole`) and the recovery:
 
 ![Uptime Kuma failover test](docs/screenshots/uptime-kuma-failover-test.png)
+
+## Lab portal
+
+A self-built portal for the lab: a FastAPI backend with a static HTML/JS front
+end, packaged in its own multi-stage Dockerfile that runs as a non-root user
+(image `docker-network-lab/portal:2.0`, port `8080`). It has three pages:
+**Status** (Uptime Kuma), **NOC** (Prometheus + Pi-hole v6 API) and
+**Topology** (a map of the Docker networks). Designed from my own written spec
+([docs/portal-spec.md](docs/portal-spec.md)), implemented with AI-assisted
+development.
+
+### How it works
+
+- The browser talks only to the portal backend (backend-for-frontend): no CORS,
+  and secrets such as the Pi-hole app password stay server-side.
+- The portal has no access to the Docker socket.
+- A systemd timer on the host runs `scripts/export-topology.sh` every minute and
+  writes `data/topology.json`, which is mounted read-only into the container.
+
+### Failure test
+
+I stopped Pi-hole with `docker stop pihole` and watched all three pages. The
+NOC page showed the Pi-hole API timeout about a minute before Uptime Kuma marked
+Pi-hole down.
+
+**NOC, normal state:** host, traffic, DNS and container metrics, nothing down.
+
+![Portal NOC page, normal state](docs/screenshots/portal-noc.png)
+
+**Status, Pi-hole down:** the Pi-hole card turns red and the banner reads "1 service down".
+
+![Portal Status page with Pi-hole down](docs/screenshots/portal-status-pihole-down.png)
+
+**NOC, Pi-hole down:** a red "Pi-hole not reachable (ConnectTimeout)" note, and both Pi-hole monitors (DNS, Web) under "Down right now".
+
+![Portal NOC page with Pi-hole down](docs/screenshots/portal-noc-pihole-down.png)
+
+**Topology, Pi-hole down:** Pi-hole drops off the map (a stopped container leaves all its networks) and is listed under "Not on the map".
+
+![Portal Topology page with Pi-hole down](docs/screenshots/portal-topology.png)
 
 ## Roadmap
 
