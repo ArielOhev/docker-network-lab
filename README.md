@@ -84,9 +84,7 @@ A self-built portal for the lab: a FastAPI backend with a static HTML/JS front
 end, packaged in its own multi-stage Dockerfile that runs as a non-root user
 (image `docker-network-lab/portal:2.0`, port `8080`). It has three pages:
 **Status** (Uptime Kuma), **NOC** (Prometheus + Pi-hole v6 API) and
-**Topology** (a map of the Docker networks). Designed from my own written spec
-([docs/portal-spec.md](docs/portal-spec.md)), implemented with AI-assisted
-development.
+**Topology** (a map of the Docker networks). Designed from my own written spec, implemented with AI-assisted development.
 
 ### How it works
 
@@ -129,4 +127,4 @@ Pi-hole down.
 
 ## Docs
 
-- [Spec](docs/spec.md) · [Plan](docs/plan.md) · [Build log](docs/build-log.md) · [Host setup](host/setup.md) · [Decisions](docs/decisions.md)
+- [Build log](docs/build-log.md) · [Host setup](host/setup.md) · [Decisions](docs/decisions.md)

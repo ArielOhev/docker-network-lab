@@ -11,7 +11,7 @@ from app.common import SourceFailure
 # PROMETHEUS_URL is where Prometheus answers on the `lab` network.
 PROMETHEUS_URL = os.environ.get("PROMETHEUS_URL", "http://prometheus:9090")
 
-# ---------- PromQL from docs/portal-spec.md ----------
+# ---------- PromQL queries ----------
 
 # HOST_CPU is busy CPU %: 100 minus the idle share, averaged over all cores.
 HOST_CPU = '100 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100'

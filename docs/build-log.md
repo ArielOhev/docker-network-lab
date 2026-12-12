@@ -85,7 +85,7 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 
 ### 2.4 Client test (PC DNS left unchanged)
 - From the Windows PC: `nslookup netbox.lab.home.arpa 192.168.1.53` → `192.168.1.20` (Server: pi.hole). Pi-hole works for LAN clients.
-- Windows' default resolver uses the router's IPv6 DNS (`2a0d:...::1`, from router advertisements), so the PC does not use Pi-hole unless configured.
+- Windows' default resolver uses the router's IPv6 DNS (learned from router advertisements), so the PC does not use Pi-hole unless configured.
 - Decision: leave the PC's DNS settings untouched (lab only). Test with an explicit server; open web UIs by IP:port. Optional for later: split DNS with a Windows NRPT rule for `.lab.home.arpa` only.
 
 **Slice 2 done.**
@@ -186,8 +186,7 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 
 ### 9.1 Portal v1: status page in our own nginx image (2026-12-11 / 12)
 - `stacks/portal`: `Dockerfile` on `nginx:1.31.11-alpine` (pinned), our `nginx.conf` reverse-proxies `/kuma/` to `uptime-kuma:3001` over the `lab` network, so the browser talks to one origin (no CORS). Image `docker-network-lab/portal:1.0`, host port 8080.
-- UI design: a modern NOC web-app look, from a visual reference (not in the repo):
-  - First direction ("briefing board", airfield signage) was critiqued (24/40, dual-agent review) and its P1/P2 findings fixed, then replaced by Ariel's NOC web-app direction (`docs/portal-spec.md`, "Visual direction").
+- UI design: a modern NOC web-app look (a first "briefing board" direction was reviewed and replaced).
   - Result: left sidebar (Status; NOC and Topology "Soon"), LIVE pill and last sync, counts, verdict card with one notice per non-UP service (NIL NOTAMS when all up), a separate "Kuma unreachable" state, service cards with a 50-check heartbeat bar, response sparkline and 24 h uptime, Networks table, phone layout, dark default + light theme, WCAG AA contrast measured in both themes.
   - Fonts self-hosted (Overpass, Overpass Mono, `site/fonts/`), no CDN.
 - Checked against local fake Kuma servers (all up / two down / Kuma unreachable / pending) through an SSH tunnel; design approved by Ariel.
