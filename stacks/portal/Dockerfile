@@ -45,8 +45,9 @@ COPY --from=build /opt/venv /opt/venv
 
 # 8a. pip is only needed to build. Removing it (from the venv and from the base
 #     image) also removes the libraries it bundles, which Trivy flagged.
+#     Full paths: PATH puts the venv first, so a bare "python" is the venv one.
 RUN /opt/venv/bin/python -m pip uninstall -y pip \
- && python -m pip uninstall -y pip
+ && /usr/local/bin/python -m pip uninstall -y pip
 
 # 9. The app's folder inside the image; the next paths are relative to it.
 WORKDIR /srv
