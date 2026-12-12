@@ -267,3 +267,12 @@ What was actually done, in order. Source for `host/setup.md` and the README.
 - Fix in the Dockerfile: `apt-get upgrade` in the runtime stage, and pip removed from the runtime image (it is only needed to build).
 - Gotcha: the first try failed with `No module named pip`. `PATH` puts the venv first, so a bare `python` was the venv's Python again. Fixed with the full path `/usr/local/bin/python`.
 - Rebuilt with `docker compose build --pull --no-cache`. Second scan: 0 vulnerabilities.
+
+### 10.3 Code security audit (2026-12-12)
+- Read-only audit of the whole repository with Cloudflare's open-source `security-audit` skill (unit review: 4 units, 38 files, an independent second check of every finding, a cross-unit pass and a chain step). The report stays private, outside the repo. The dependency check was skipped because Trivy already covered it (10.2).
+- Result: 0 issues that block publishing. 2 primitives (critical only if chained), 2 medium, 3 low confirmed, 1 refuted.
+- Fixed:
+  - Uptime Kuma no longer mounts `/var/run/docker.sock`. Every monitor is HTTP or DNS, and the Docker API is root-equivalent even with `:ro`.
+  - cAdvisor no longer runs with `privileged: true`. Checked: still `healthy`, and Prometheus still has `container_last_seen` for 17 named containers.
+  - The ufw rules for host-network ports (9100, 9323, 20211) are now in `host/setup.md` §7a, not only in this log.
+- Accepted for a LAN-only lab (no port forward), listed under Security notes in the README: the portal has no login, the WG-Easy UI is plain HTTP (`INSECURE=true`), the NetAlertX UI is open to the home LAN, and NetBox `/metrics` shares port 8000. The fix for all of them is a reverse proxy with TLS and auth (Traefik, on the Roadmap).
