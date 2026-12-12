@@ -57,11 +57,14 @@ address on `br-lab`. ufw allows 9100 and 9323 only `in on br-lab`, so the LAN
 cannot read them. node-exporter uses the host network namespace so it reports
 the VM's real interfaces. Grafana's data source is provisioned from a file.
 
-## Docker socket in Uptime Kuma
-Kuma mounts `/var/run/docker.sock` read-only to check containers. `:ro` only
-stops writes to the socket file; the Docker API behind it is still
-root-equivalent. Acceptable for a lab; the production fix is a socket proxy
-that only allows read-only API calls (Roadmap).
+## No Docker socket in any service
+- **Choice:** no container mounts `/var/run/docker.sock`. Uptime Kuma had it
+  read-only at first; it was removed after a security audit, because every
+  monitor is HTTP or DNS and `:ro` only stops writes to the socket file: the
+  Docker API behind it is still root-equivalent on the host.
+- **Same idea elsewhere:** the portal's Topology tab gets its data from a host
+  script and a systemd timer, not from the socket. cAdvisor runs without
+  `privileged: true`, with read-only mounts and `/dev/kmsg` only.
 
 ## NetAlertX on the host network
 - **Choice:** `network_mode: host`, not a second macvlan address.

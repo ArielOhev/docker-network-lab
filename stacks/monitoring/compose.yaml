@@ -41,7 +41,7 @@ services:
     image: ghcr.io/google/cadvisor:0.61.1
     container_name: cadvisor
     restart: unless-stopped
-    privileged: true
+    # Not privileged: the read-only mounts and /dev/kmsg below are all it needs.
     devices:
       - /dev/kmsg
     volumes:

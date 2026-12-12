@@ -11,9 +11,8 @@ services:
       - "3001:3001"            # web UI
     volumes:
       - uptime-kuma-data:/app/data
-      # Read-only mount of the Docker socket so Kuma can check container state.
-      # Note: even read-only, the Docker API is root-equivalent (see decisions.md).
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # No Docker socket: every monitor is HTTP or DNS, and the Docker API
+      # (even read-only) is root-equivalent on the host.
     networks:
       - lab                    # reaches Pi-hole at 172.30.0.53 and Prometheus by name
 

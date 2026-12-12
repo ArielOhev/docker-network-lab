@@ -65,6 +65,20 @@ docker run --rm hello-world
 Copy [daemon.json](daemon.json) to `/etc/docker/daemon.json`, then
 `sudo systemctl restart docker`.
 
+### 7a. ufw rules for services on the host network
+Ports that Docker publishes bypass ufw, but ports of host-network services and
+of the Docker daemon do not. node-exporter (9100), the Docker metrics endpoint
+(9323, bound to 0.0.0.0 in `daemon.json`) and NetAlertX (20211) stay closed to
+the LAN except where opened here:
+```bash
+# Prometheus and Uptime Kuma on the lab bridge reach the host-side services
+sudo ufw allow in on br-lab to any port 9100,9323 proto tcp
+sudo ufw allow in on br-lab to any port 20211 proto tcp
+# NetAlertX UI from the home LAN (narrow it to your own PC's IP if you prefer)
+sudo ufw allow from 192.168.1.0/24 to any port 20211 proto tcp
+sudo ufw status numbered
+```
+
 ## 8. Topology export for the portal (Slice 9.5)
 The portal's Topology tab reads `stacks/portal/data/topology.json`, written by
 [`scripts/export-topology.sh`](../scripts/export-topology.sh) every minute by a
