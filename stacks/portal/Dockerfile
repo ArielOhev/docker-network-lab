@@ -34,8 +34,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # 7. A system user with no home and no login shell: the app never runs as root.
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin portal
 
+# 7a. Security patches: install Debian's fixed versions of OS packages
+#     (glibc, OpenSSL, zstd) that a Trivy scan flagged, then drop the apt lists.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && rm -rf /var/lib/apt/lists/*
+
 # 8. Take only the finished venv from stage 1.
 COPY --from=build /opt/venv /opt/venv
+
+# 8a. pip is only needed to build. Removing it (from the venv and from the base
+#     image) also removes the libraries it bundles, which Trivy flagged.
+RUN /opt/venv/bin/python -m pip uninstall -y pip \
+ && python -m pip uninstall -y pip
 
 # 9. The app's folder inside the image; the next paths are relative to it.
 WORKDIR /srv
