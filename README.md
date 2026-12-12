@@ -112,20 +112,7 @@ container leaves all its networks.
 host/      host configuration: netplan, Docker daemon, systemd units, setup guide
 scripts/   shared network creation, topology export
 stacks/    one Docker Compose stack per folder
-docs/      design decisions, screenshots
+docs/      screenshots
 ```
 
-Image tags are pinned, secrets live only in git-ignored `.env` files, and the
-reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
-
-## Roadmap
-
-- Traefik reverse proxy with HTTPS and name-based routing
-- DHCP from Pi-hole on an isolated lab segment
-- Ansible playbooks, with NetBox as the inventory
-- Remote VPN access
-- Pi-hole metrics in Prometheus and Grafana
-
-## License
-
-[MIT](LICENSE)
+Image tags are pinned, and secrets live only in git-ignored `.env` files.
