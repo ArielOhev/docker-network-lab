@@ -253,3 +253,18 @@ What was actually done, in order. Source for `host/setup.md` and the README.
   - Topology: Pi-hole dropped off the map, because a stopped container leaves all its networks, and appeared under "Not on the map".
 - Screenshots added: `docs/screenshots/portal-noc.png`, `portal-status-pihole-down.png`, `portal-noc-pihole-down.png`, `portal-topology.png`. README has a new "Lab portal" section.
 - Startup check after host sleep: 14 containers up, `portal-topology.timer` running every minute.
+
+## Slice 10: Security checks and publish
+
+### 10.1 Secret scan (2026-12-12)
+- `gitleaks git` over the whole history (45 commits) and `gitleaks dir` over the working tree: no leaks found.
+- Manual check: no real `.env` file was ever committed (only `.env.example` files with `change-me`), the Kuma API key file is git-ignored, no WireGuard keys or client configs, screenshots show lab addresses only.
+
+### 10.2 Image vulnerability scan with Trivy (2026-12-12)
+- `aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed docker-network-lab/portal:2.0`.
+- First scan: 0 CRITICAL, 14 HIGH, all with a fix available. None in the app's own packages (FastAPI, uvicorn, httpx: 0):
+  - 9 in Debian packages of the base image (glibc, OpenSSL, zstd).
+  - 5 in libraries that pip bundles (msgpack, setuptools, urllib3).
+- Fix in the Dockerfile: `apt-get upgrade` in the runtime stage, and pip removed from the runtime image (it is only needed to build).
+- Gotcha: the first try failed with `No module named pip`. `PATH` puts the venv first, so a bare `python` was the venv's Python again. Fixed with the full path `/usr/local/bin/python`.
+- Rebuilt with `docker compose build --pull --no-cache`. Second scan: 0 vulnerabilities.
