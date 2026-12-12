@@ -1,130 +1,131 @@
 # docker-network-lab
 
-A small **network services lab running on Docker**: DNS, IPAM/DCIM, monitoring
-and a WireGuard VPN on a single Ubuntu server, defined as code so it can be
-rebuilt from this repo.
+A home network services lab on Docker: DNS, IPAM/DCIM, monitoring, device
+discovery and a WireGuard VPN on one Ubuntu server, plus a self-built NOC
+portal. Everything is defined as code, so the lab can be rebuilt from this repo.
 
-> 🚧 **Work in progress.** Built step by step. See the progress table below and
-> the full log in [docs/build-log.md](docs/build-log.md).
+![NOC page of the lab portal](docs/screenshots/portal-noc.png)
 
-## Progress
+## What's inside
 
-| # | Slice | Status |
+| Service | Role | Network |
 |---|---|---|
-| 1 | Docker host: Ubuntu VM, static IP, hardening, Docker Engine | ✅ Done (Ubuntu 26.04, Docker 29.10, Compose 5.8) |
-| 2 | DNS: Pi-hole on macvlan with `lab.home.arpa` records | ✅ Done (Pi-hole 2026.11.0 at 192.168.1.53 + 172.30.0.53) |
-| 3 | NetBox (netbox-docker) documenting the lab | ✅ Done (NetBox v4.7, lab documented: site, prefixes, DHCP range, VM, IPs) |
-| 4 | Monitoring: Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma | ✅ Done: 6 Prometheus targets UP, Grafana node + container dashboards |
-| 5 | VPN: WG-Easy (WireGuard), LAN-only | ✅ Done: phone over WireGuard reaches lab services by name |
-| 6 | NetAlertX: network device discovery (ARP scan on the LAN) | ✅ Done: 13 devices found (LAN + lab bridge) |
-| 7 | Heimdall start page | ✅ Done: tiles for every lab service |
-| 8 | Traefik reverse proxy | ⏭️ Skipped, moved to Roadmap |
-| 9 | Lab portal: status page in a custom Docker image (Dockerfile) | ✅ Done |
-| 10 | README, screenshots, publish | ⚪ Not started |
+| Pi-hole | DNS server with local `lab.home.arpa` records and ad blocking | macvlan (own LAN address) + lab bridge |
+| NetBox | Source of truth: sites, prefixes, IP ranges, devices | own bridge |
+| Prometheus | Metrics collection (pull model) | lab bridge |
+| Grafana | Dashboards for host and container metrics | lab bridge |
+| node-exporter / cAdvisor | Host metrics / per-container metrics | host network / lab bridge |
+| Uptime Kuma | Availability checks (HTTP, DNS) and status page | lab bridge |
+| WG-Easy | WireGuard VPN server with a web UI for client keys | lab bridge |
+| NetAlertX | ARP-based discovery of devices on the LAN | host network |
+| Heimdall | Start page for all services | lab bridge |
+| Lab portal | Own FastAPI app: service status, NOC view, network topology map | lab bridge |
 
-## Architecture (target)
+## Architecture
 
+```mermaid
+flowchart TB
+    LAN["Home LAN"] --- HOST
+
+    subgraph HOST["Ubuntu Server VM: Docker Engine, ufw"]
+        direction TB
+        subgraph MACVLAN["lan (macvlan on the physical NIC)"]
+            PH1["Pi-hole"]
+        end
+        subgraph LAB["lab (bridge)"]
+            PH2["Pi-hole"]
+            MON["Prometheus · Grafana · cAdvisor"]
+            KUMA["Uptime Kuma"]
+            WG["WG-Easy"]
+            UI["Heimdall · Lab portal"]
+        end
+        subgraph NB["netbox (bridge)"]
+            NETBOX["NetBox · PostgreSQL · Valkey"]
+        end
+        subgraph HN["host network"]
+            NE["node-exporter"]
+            NAX["NetAlertX"]
+        end
+    end
+
+    PHONE["VPN client"] -.->|WireGuard UDP| WG
 ```
-                 Home LAN  192.168.1.0/24
-                         │
-       ┌─────────────────┴──────────────────────┐
-       │ Ubuntu 26.04 VM (VMware, bridged)      │
-       │ docker-lab  192.168.1.20               │
-       │                                        │
-       │  network "lan"  (macvlan)              │
-       │   └─ pihole        192.168.1.53        │
-       │                                        │
-       │  network "lab"  (bridge 172.30.0.0/24) │
-       │   ├─ pihole        172.30.0.53         │
-       │   ├─ prometheus, grafana, cadvisor,    │
-       │   │  uptime-kuma                       │
-       │   └─ wg-easy  (UDP 51820)              │
-       │                                        │
-       │  node-exporter (host network)          │
-       │  netbox + postgres + valkey  (:8000)   │
-       └────────────────────────────────────────┘
-```
 
-## Stack
+## Networking concepts in this lab
 
-| Area | Tools |
+- **macvlan vs bridge:** Pi-hole has its own MAC and IP on the LAN like a real
+  DNS server. Linux blocks host-to-macvlan traffic, so Pi-hole also has a leg on
+  the internal bridge for containers and VPN clients.
+- **Firewall and Docker:** ports that Docker publishes bypass ufw, while
+  host-network services are filtered by ufw.
+- **WireGuard:** `AllowedIPs` acts as both the route and the ACL. WG-Easy NATs
+  VPN clients into the lab bridge, and clients use Pi-hole for DNS.
+- **Monitoring:** Prometheus pulls metrics from exporters (white-box), and
+  Uptime Kuma probes services from outside (black-box).
+- **Layer 2 discovery:** NetAlertX finds devices with ARP scans of the local
+  segment.
+
+## Lab portal
+
+A FastAPI backend with a static HTML/JS front end in its own multi-stage,
+non-root Docker image. It has three pages:
+
+- **Status:** every service from Uptime Kuma, with the last 50 checks and uptime.
+- **NOC:** host CPU, RAM and disk, interface traffic, DNS statistics and
+  per-container load, from Prometheus and the Pi-hole API.
+- **Topology:** a live map of the Docker networks and the containers on them.
+
+The browser talks only to the portal backend, so API credentials stay on the
+server. The portal has no access to the Docker socket. A systemd timer on the
+host exports the network data every minute, and the portal reads it read-only.
+
+**Failure test:** with `docker stop pihole`, all three pages show the outage.
+The Topology page lists Pi-hole under "Not on the map", because a stopped
+container leaves all its networks.
+
+| Status | Topology |
 |---|---|
-| Host | Ubuntu Server 26.04 LTS, VMware Workstation, netplan, ufw |
-| Containers | Docker Engine, Docker Compose |
-| Networking | macvlan / ipvlan, bridge networks, WireGuard |
-| DNS | Pi-hole v6 |
-| Source of truth | NetBox |
-| Monitoring | Prometheus, Grafana, cAdvisor, node-exporter, Uptime Kuma |
+| ![Status page with Pi-hole down](docs/screenshots/portal-status-pihole-down.png) | ![Topology page with Pi-hole down](docs/screenshots/portal-topology.png) |
+
+## More screenshots
+
+| Grafana: host | Grafana: containers |
+|---|---|
+| ![Grafana node-exporter dashboard](docs/screenshots/grafana-node-exporter.png) | ![Grafana cAdvisor dashboard](docs/screenshots/grafana-cadvisor.png) |
+
+| NetBox: IP plan | Uptime Kuma: outage and recovery |
+|---|---|
+| ![NetBox prefixes](docs/screenshots/netbox-prefixes.png) | ![Uptime Kuma failover test](docs/screenshots/uptime-kuma-failover-test.png) |
+
+## Deploy
+
+1. Prepare the host: [host/setup.md](host/setup.md) (Ubuntu Server, static IP,
+   ufw, Docker Engine).
+2. Copy `.env.example` to `.env` and set your network values.
+3. Create the shared networks: `scripts/create-networks.sh`
+4. Start each stack from its folder under `stacks/` with `docker compose up -d`.
+   Stacks that need secrets ship a `.env.example`.
 
 ## Repository layout
 
 ```
-docs/      spec, plan, build log, design decisions, screenshots
-host/      host configuration (netplan, Docker daemon.json, setup notes)
-stacks/    one folder per Docker Compose stack (added slice by slice)
+host/      host configuration: netplan, Docker daemon, systemd units, setup guide
+scripts/   shared network creation, topology export
+stacks/    one Docker Compose stack per folder
+docs/      design decisions, screenshots
 ```
 
-## Screenshots
-
-**Pi-hole** answering local `lab.home.arpa` records and forwarding the rest upstream:
-
-![Pi-hole dashboard](docs/screenshots/pihole-dashboard.png)
-
-**NetBox** as the source of truth for the lab's IP plan (the router's DHCP pool is modeled as an IP range):
-
-![NetBox prefixes](docs/screenshots/netbox-prefixes.png)
-
-**Uptime Kuma** catching a deliberate outage (`docker stop pihole`) and the recovery:
-
-![Uptime Kuma failover test](docs/screenshots/uptime-kuma-failover-test.png)
-
-## Lab portal
-
-A self-built portal for the lab: a FastAPI backend with a static HTML/JS front
-end, packaged in its own multi-stage Dockerfile that runs as a non-root user
-(image `docker-network-lab/portal:2.0`, port `8080`). It has three pages:
-**Status** (Uptime Kuma), **NOC** (Prometheus + Pi-hole v6 API) and
-**Topology** (a map of the Docker networks). Designed from my own written spec, implemented with AI-assisted development.
-
-### How it works
-
-- The browser talks only to the portal backend (backend-for-frontend): no CORS,
-  and secrets such as the Pi-hole app password stay server-side.
-- The portal has no access to the Docker socket.
-- A systemd timer on the host runs `scripts/export-topology.sh` every minute and
-  writes `data/topology.json`, which is mounted read-only into the container.
-
-### Failure test
-
-I stopped Pi-hole with `docker stop pihole` and watched all three pages. The
-NOC page showed the Pi-hole API timeout about a minute before Uptime Kuma marked
-Pi-hole down.
-
-**NOC, normal state:** host, traffic, DNS and container metrics, nothing down.
-
-![Portal NOC page, normal state](docs/screenshots/portal-noc.png)
-
-**Status, Pi-hole down:** the Pi-hole card turns red and the banner reads "1 service down".
-
-![Portal Status page with Pi-hole down](docs/screenshots/portal-status-pihole-down.png)
-
-**NOC, Pi-hole down:** a red "Pi-hole not reachable (ConnectTimeout)" note, and both Pi-hole monitors (DNS, Web) under "Down right now".
-
-![Portal NOC page with Pi-hole down](docs/screenshots/portal-noc-pihole-down.png)
-
-**Topology, Pi-hole down:** Pi-hole drops off the map (a stopped container leaves all its networks) and is listed under "Not on the map".
-
-![Portal Topology page with Pi-hole down](docs/screenshots/portal-topology.png)
+Image tags are pinned, secrets live only in git-ignored `.env` files, and the
+reasons behind the main choices are in [docs/decisions.md](docs/decisions.md).
 
 ## Roadmap
 
-- DHCP from Pi-hole on an isolated VMware LAN segment
-- Ansible: install Docker with a playbook, later NetBox as inventory
-- GitHub Actions to validate compose files
-- Remote VPN access (port forward + DDNS)
-- Pi-hole exporter: DNS query and block counts in Prometheus/Grafana
 - Traefik reverse proxy with HTTPS and name-based routing
+- DHCP from Pi-hole on an isolated lab segment
+- Ansible playbooks, with NetBox as the inventory
+- Remote VPN access
+- Pi-hole metrics in Prometheus and Grafana
 
-## Docs
+## License
 
-- [Build log](docs/build-log.md) · [Host setup](host/setup.md) · [Decisions](docs/decisions.md)
+[MIT](LICENSE)

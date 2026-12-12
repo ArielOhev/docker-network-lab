@@ -9,7 +9,7 @@ x-netbox-secrets: &netbox-secrets
   DB_PASSWORD: ${NETBOX_DB_PASSWORD:?run ./gen-env.sh first}
   REDIS_PASSWORD: ${NETBOX_REDIS_PASSWORD:?run ./gen-env.sh first}
   REDIS_CACHE_PASSWORD: ${NETBOX_REDIS_CACHE_PASSWORD:?run ./gen-env.sh first}
-  # Expose /metrics for Prometheus (slice 4)
+  # Expose /metrics for Prometheus
   METRICS_ENABLED: "true"
   TIME_ZONE: Asia/Jerusalem
 

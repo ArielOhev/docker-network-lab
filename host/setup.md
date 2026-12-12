@@ -61,7 +61,7 @@ sudo usermod -aG docker $USER   # log out and back in
 docker run --rm hello-world
 ```
 
-## 7. Docker metrics (for Prometheus, Slice 4)
+## 7. Docker metrics (for Prometheus)
 Copy [daemon.json](daemon.json) to `/etc/docker/daemon.json`, then
 `sudo systemctl restart docker`.
 
@@ -79,7 +79,7 @@ sudo ufw allow from 192.168.1.0/24 to any port 20211 proto tcp
 sudo ufw status numbered
 ```
 
-## 8. Topology export for the portal (Slice 9.5)
+## 8. Topology export for the portal
 The portal's Topology tab reads `stacks/portal/data/topology.json`, written by
 [`scripts/export-topology.sh`](../scripts/export-topology.sh) every minute by a
 systemd timer. The portal has no Docker socket. The service runs as `arieloh`
